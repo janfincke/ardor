@@ -95,3 +95,13 @@ class RemoveSet extends SessionEvent {
   @override
   List<Object?> get props => [exerciseLogId, setNumber];
 }
+
+class UndoCompleteSet extends SessionEvent {
+  final String exerciseLogId;
+  final int setNumber;
+
+  const UndoCompleteSet({required this.exerciseLogId, required this.setNumber});
+
+  @override
+  List<Object?> get props => [exerciseLogId, setNumber];
+}
