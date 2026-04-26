@@ -1,0 +1,16 @@
+source:
+  type: LocalFile
+  path: lib/
+  extensions: [".dart"]
+  exclude:
+    - "*.g.dart"
+    - "*.freezed.dart"
+    - ".dart_tool/**"
+    - "build/**"
+
+embedding:
+  model: "text-embedding-3-small"
+  dimensions: 1536
+
+storage:
+  type: "pgvector"

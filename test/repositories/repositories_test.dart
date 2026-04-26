@@ -1,0 +1,197 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:gym_session_tracker/database/database_helper.dart';
+import 'package:gym_session_tracker/models/models.dart';
+import 'package:gym_session_tracker/repositories/repositories.dart';
+
+class MockDatabaseHelper extends Mock implements DatabaseHelper {}
+
+class MockDatabase extends Mock implements Database {}
+
+void main() {
+  late MockDatabase mockDatabase;
+  late ProgramRepository programRepository;
+  late SessionRepository sessionRepository;
+
+  setUpAll(() {
+    registerFallbackValue(<String, dynamic>{});
+  });
+
+  setUp(() {
+    mockDatabase = MockDatabase();
+    final mockHelper = MockDatabaseHelper();
+    when(() => mockHelper.database).thenAnswer((_) async => mockDatabase);
+
+    programRepository = ProgramRepository(dbHelper: mockHelper);
+    sessionRepository = SessionRepository(dbHelper: mockHelper);
+  });
+
+  group('ProgramRepository', () {
+    final testProgram = Program(
+      id: 'p1',
+      name: 'Push Day',
+      exercises: const [
+        Exercise(
+          id: 'e1',
+          name: 'Bench Press',
+          targetSets: 3,
+          targetReps: 10,
+          targetWeight: 80.0,
+        ),
+      ],
+      createdAt: DateTime(2024, 1, 15),
+    );
+
+    test('create inserts program correctly', () async {
+      when(
+        () => mockDatabase.insert(
+          any(),
+          any(),
+          conflictAlgorithm: any(named: 'conflictAlgorithm'),
+        ),
+      ).thenAnswer((_) async => 1);
+
+      await programRepository.create(testProgram);
+
+      verify(
+        () => mockDatabase.insert(
+          'programs',
+          any(
+            that: isA<Map<String, dynamic>>().having(
+              (m) => m['id'],
+              'id',
+              'p1',
+            ),
+          ),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        ),
+      ).called(1);
+    });
+
+    test('getAll returns list of programs', () async {
+      const json =
+          '[{"id":"e1","name":"Bench","targetSets":3,"targetReps":10,"targetWeight":80.0}]';
+      when(
+        () => mockDatabase.query(any(), orderBy: any(named: 'orderBy')),
+      ).thenAnswer(
+        (_) async => [
+          {
+            'id': 'p1',
+            'name': 'Push Day',
+            'exercises_json': json,
+            'created_at': DateTime(2024, 1, 15).millisecondsSinceEpoch,
+          },
+        ],
+      );
+
+      final programs = await programRepository.getAll();
+
+      expect(programs.length, 1);
+      expect(programs.first.id, 'p1');
+      expect(programs.first.name, 'Push Day');
+      expect(programs.first.exercises.length, 1);
+    });
+
+    test('getById returns null when not found', () async {
+      when(
+        () => mockDatabase.query(
+          any(),
+          where: any(named: 'where'),
+          whereArgs: any(named: 'whereArgs'),
+          limit: any(named: 'limit'),
+        ),
+      ).thenAnswer((_) async => []);
+
+      final program = await programRepository.getById('nonexistent');
+
+      expect(program, null);
+    });
+
+    test('delete removes program', () async {
+      when(
+        () => mockDatabase.delete(
+          any(),
+          where: any(named: 'where'),
+          whereArgs: any(named: 'whereArgs'),
+        ),
+      ).thenAnswer((_) async => 1);
+
+      await programRepository.delete('p1');
+
+      verify(
+        () =>
+            mockDatabase.delete('programs', where: 'id = ?', whereArgs: ['p1']),
+      ).called(1);
+    });
+  });
+
+  group('SessionRepository', () {
+    final testSession = Session(
+      id: 's1',
+      programId: 'p1',
+      programName: 'Push Day',
+      startedAt: DateTime(2024, 1, 15, 10, 0),
+      exerciseLogs: const [],
+    );
+
+    test('create inserts session correctly', () async {
+      when(
+        () => mockDatabase.insert(
+          any(),
+          any(),
+          conflictAlgorithm: any(named: 'conflictAlgorithm'),
+        ),
+      ).thenAnswer((_) async => 1);
+
+      await sessionRepository.create(testSession);
+
+      verify(
+        () => mockDatabase.insert(
+          'sessions',
+          any(
+            that: isA<Map<String, dynamic>>().having(
+              (m) => m['id'],
+              'id',
+              's1',
+            ),
+          ),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        ),
+      ).called(1);
+    });
+
+    test('completeSession updates completedAt', () async {
+      when(
+        () => mockDatabase.update(
+          any(),
+          any(),
+          where: any(named: 'where'),
+          whereArgs: any(named: 'whereArgs'),
+        ),
+      ).thenAnswer((_) async => 1);
+
+      final completedAt = DateTime(2024, 1, 15, 11, 0);
+      await sessionRepository.completeSession('s1', completedAt);
+
+      verify(
+        () => mockDatabase.update(
+          'sessions',
+          {'completed_at': completedAt.millisecondsSinceEpoch},
+          where: 'id = ?',
+          whereArgs: ['s1'],
+        ),
+      ).called(1);
+    });
+
+    test('getAll returns empty list when no sessions', () async {
+      when(
+        () => mockDatabase.query(any(), orderBy: any(named: 'orderBy')),
+      ).thenAnswer((_) async => []);
+
+      final sessions = await sessionRepository.getAll();
+
+      expect(sessions, isEmpty);
+    });
+  });
+}

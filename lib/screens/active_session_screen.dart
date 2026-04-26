@@ -1,0 +1,401 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import '../blocs/blocs.dart';
+import '../models/models.dart';
+import '../repositories/repositories.dart';
+import '../theme.dart';
+
+class ActiveSessionScreen extends StatefulWidget {
+  final String programId;
+
+  const ActiveSessionScreen({super.key, required this.programId});
+
+  @override
+  State<ActiveSessionScreen> createState() => _ActiveSessionScreenState();
+}
+
+class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
+  final _programRepository = ProgramRepository();
+  bool _sessionStarted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(milliseconds: 100), () {
+      if (mounted && !_sessionStarted) {
+        _sessionStarted = true;
+        _startSession();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _sessionStarted = false;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<SessionBloc, SessionState>(
+      builder: (context, state) {
+        if (state is SessionLoading) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Starting Session...')),
+            body: const Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        if (state is SessionError) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Error')),
+            body: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(state.message),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: () => context.pop(),
+                    child: const Text('Go Back'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        if (state is SessionActive) {
+          return _buildActiveSession(context, state);
+        }
+
+        if (state is SessionCompleted) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            context.go('/session/summary/${state.session.id}');
+          });
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        return Scaffold(
+          appBar: AppBar(title: const Text('Loading...')),
+          body: const Center(child: CircularProgressIndicator()),
+        );
+      },
+    );
+  }
+
+  Future<void> _startSession() async {
+    final bloc = context.read<SessionBloc>();
+    final program = await _programRepository.getById(widget.programId);
+    if (program != null && mounted) {
+      bloc.add(StartSession(program));
+    }
+  }
+
+  Widget _buildActiveSession(BuildContext context, SessionActive state) {
+    return Scaffold(
+      appBar: AppBar(title: Text(state.session.programName)),
+      body: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            color: Theme.of(context).colorScheme.primaryContainer,
+            child: Text(
+              state.formattedTime,
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+                fontFamily: 'monospace',
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+          Expanded(
+            child: ListView.builder(
+              padding: const EdgeInsets.only(
+                left: AppTheme.contentHorizontalPadding,
+                right: AppTheme.contentHorizontalPadding,
+                top: 16,
+                bottom: AppTheme.bottomSafePadding + 60,
+              ),
+              itemCount: state.session.exerciseLogs.length,
+              itemBuilder: (context, index) {
+                final exerciseLog = state.session.exerciseLogs[index];
+                return _ExerciseExpansionTile(
+                  exerciseLog: exerciseLog,
+                  isExpanded: state.expandedExerciseIds.contains(
+                    exerciseLog.id,
+                  ),
+                  onToggle: () {
+                    if (state.expandedExerciseIds.contains(exerciseLog.id)) {
+                      context.read<SessionBloc>().add(
+                        CollapseExercise(exerciseLog.id),
+                      );
+                    } else {
+                      context.read<SessionBloc>().add(
+                        ExpandExercise(exerciseLog.id),
+                      );
+                    }
+                  },
+                  onSetComplete: (setNumber, reps, weight) {
+                    context.read<SessionBloc>().add(
+                      CompleteSet(
+                        exerciseLogId: exerciseLog.id,
+                        setNumber: setNumber,
+                        actualReps: reps,
+                        actualWeight: weight,
+                      ),
+                    );
+                  },
+                  onAddSet: () {
+                    context.read<SessionBloc>().add(AddSet(exerciseLog.id));
+                  },
+                  onRemoveSet: (setNumber) {
+                    context.read<SessionBloc>().add(
+                      RemoveSet(
+                        exerciseLogId: exerciseLog.id,
+                        setNumber: setNumber,
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+          SafeArea(
+            child: Container(
+              height: 60,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    onPressed: () => context.pop(),
+                    icon: const Icon(Icons.arrow_back),
+                    tooltip: 'Back',
+                  ),
+                  FilledButton(
+                    onPressed: () {
+                      context.read<SessionBloc>().add(const FinishSession());
+                    },
+                    child: const Text('Finish'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ExerciseExpansionTile extends StatefulWidget {
+  final ExerciseLog exerciseLog;
+  final bool isExpanded;
+  final VoidCallback onToggle;
+  final Function(int setNumber, int reps, double weight) onSetComplete;
+  final VoidCallback onAddSet;
+  final Function(int setNumber) onRemoveSet;
+
+  const _ExerciseExpansionTile({
+    required this.exerciseLog,
+    required this.isExpanded,
+    required this.onToggle,
+    required this.onSetComplete,
+    required this.onAddSet,
+    required this.onRemoveSet,
+  });
+
+  @override
+  State<_ExerciseExpansionTile> createState() => _ExerciseExpansionTileState();
+}
+
+class _ExerciseExpansionTileState extends State<_ExerciseExpansionTile> {
+  late List<TextEditingController> _repsControllers;
+  late List<TextEditingController> _weightControllers;
+
+  @override
+  void initState() {
+    super.initState();
+    _initControllers();
+  }
+
+  @override
+  void didUpdateWidget(_ExerciseExpansionTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.exerciseLog.setLogs.length !=
+        widget.exerciseLog.setLogs.length) {
+      _disposeControllers();
+      _initControllers();
+    }
+  }
+
+  void _initControllers() {
+    _repsControllers = widget.exerciseLog.setLogs.map((s) {
+      return TextEditingController(text: s.actualReps.toString());
+    }).toList();
+    _weightControllers = widget.exerciseLog.setLogs.map((s) {
+      return TextEditingController(
+        text: s.actualWeight > 0 ? s.actualWeight.toString() : '',
+      );
+    }).toList();
+  }
+
+  void _disposeControllers() {
+    for (var c in _repsControllers) {
+      c.dispose();
+    }
+    for (var c in _weightControllers) {
+      c.dispose();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposeControllers();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final completedCount = widget.exerciseLog.setLogs
+        .where((s) => s.completed)
+        .length;
+    final totalCount = widget.exerciseLog.setLogs.length;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: ExpansionTile(
+        initiallyExpanded: widget.isExpanded,
+        onExpansionChanged: (_) => widget.onToggle(),
+        title: Text(
+          widget.exerciseLog.exerciseName,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        subtitle: Text('$completedCount / $totalCount sets completed'),
+        children: [
+          ...widget.exerciseLog.setLogs.map((setLog) {
+            final index = setLog.setNumber - 1;
+            return _SetRow(
+              setLog: setLog,
+              repsController: _repsControllers[index],
+              weightController: _weightControllers[index],
+              canRemove: widget.exerciseLog.setLogs.length > 1,
+              onComplete: () {
+                final reps =
+                    int.tryParse(_repsControllers[index].text) ??
+                    setLog.targetReps;
+                final weight =
+                    double.tryParse(_weightControllers[index].text) ??
+                    setLog.targetWeight;
+                widget.onSetComplete(setLog.setNumber, reps, weight);
+              },
+              onRemove: () => widget.onRemoveSet(setLog.setNumber),
+            );
+          }),
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: TextButton.icon(
+              onPressed: widget.onAddSet,
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Add Set'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SetRow extends StatelessWidget {
+  final SetLog setLog;
+  final TextEditingController repsController;
+  final TextEditingController weightController;
+  final VoidCallback onComplete;
+  final bool canRemove;
+  final VoidCallback onRemove;
+
+  const _SetRow({
+    required this.setLog,
+    required this.repsController,
+    required this.weightController,
+    required this.onComplete,
+    required this.canRemove,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 40,
+            child: Text(
+              'Set ${setLog.setNumber}',
+              style: const TextStyle(fontWeight: FontWeight.w500),
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 70,
+            child: TextField(
+              controller: weightController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                hintText: 'kg',
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 12,
+                ),
+              ),
+              enabled: !setLog.completed,
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const SizedBox(width: 4),
+          const Text('×', style: TextStyle(fontSize: 18)),
+          const SizedBox(width: 4),
+          SizedBox(
+            width: 70,
+            child: TextField(
+              controller: repsController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                hintText: 'reps',
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 12,
+                ),
+              ),
+              enabled: !setLog.completed,
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const Spacer(),
+          if (setLog.completed)
+            const Icon(Icons.check_circle, color: Colors.green)
+          else
+            IconButton(icon: const Icon(Icons.check), onPressed: onComplete),
+          if (canRemove)
+            IconButton(
+              icon: const Icon(Icons.delete_outline, size: 20),
+              onPressed: onRemove,
+              color: Colors.red[400],
+            )
+          else
+            const SizedBox(width: 48),
+        ],
+      ),
+    );
+  }
+}
