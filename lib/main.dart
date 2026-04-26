@@ -2,18 +2,45 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart' as gr;
 import 'blocs/blocs.dart';
+import 'repositories/repositories.dart';
 import 'router.dart';
-import 'theme.dart';
+import 'services/services.dart';
+import 'utils/session_utils.dart';
 import 'widgets/widgets.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Don't auto-restore sessions - user resumes from history if needed
-  runApp(const GymTrackerApp());
+  final notificationService = NotificationService();
+  await notificationService.init();
+  String? inProgressSessionId;
+  try {
+    final session = await SessionRepository().getInProgressSession(
+      maxAge: const Duration(hours: 24),
+    );
+    inProgressSessionId = session?.id;
+  } catch (_) {
+    // Start normally if restore fails
+  }
+  runApp(
+    GymTrackerApp(
+      inProgressSessionId: inProgressSessionId,
+      notificationService: notificationService,
+    ),
+  );
 }
 
 class GymTrackerApp extends StatefulWidget {
-  const GymTrackerApp({super.key});
+  final String? inProgressSessionId;
+  final NotificationService? notificationService;
+  // Injectable for testing; production always uses null (bloc created internally).
+  final SessionBloc? sessionBloc;
+
+  const GymTrackerApp({
+    super.key,
+    this.inProgressSessionId,
+    this.notificationService,
+    this.sessionBloc,
+  });
 
   @override
   State<GymTrackerApp> createState() => _GymTrackerAppState();
@@ -21,15 +48,21 @@ class GymTrackerApp extends StatefulWidget {
 
 class _GymTrackerAppState extends State<GymTrackerApp> {
   late final gr.GoRouter _router;
+  late final ThemeBloc _themeBloc;
+  late final NotificationService _notificationService;
+  bool _sessionNotificationActive = false;
 
   @override
   void initState() {
     super.initState();
     _router = createRouter();
+    _themeBloc = ThemeBloc()..add(const LoadTheme());
+    _notificationService = widget.notificationService ?? NotificationService();
   }
 
   @override
   void dispose() {
+    _themeBloc.close();
     super.dispose();
   }
 
@@ -37,104 +70,213 @@ class _GymTrackerAppState extends State<GymTrackerApp> {
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
+        BlocProvider.value(value: _themeBloc),
         BlocProvider(create: (_) => ProgramBloc()..add(const LoadPrograms())),
-        BlocProvider(create: (_) => SessionBloc()),
+        if (widget.sessionBloc != null)
+          BlocProvider<SessionBloc>.value(value: widget.sessionBloc!)
+        else
+          BlocProvider(
+            create: (_) {
+              final sessionBloc = SessionBloc();
+              final id = widget.inProgressSessionId;
+              if (id != null) {
+                sessionBloc.add(LoadSession(id));
+              }
+              return sessionBloc;
+            },
+          ),
       ],
-      child: BlocBuilder<SessionBloc, SessionState>(
-        builder: (context, sessionState) {
-          final activeSession = sessionState is SessionActive
-              ? sessionState
-              : null;
-
-          return Stack(
-            alignment: Alignment.topLeft,
-            children: [
-              MaterialApp.router(
-                title: 'Gym Tracker',
-                theme: AppTheme.light,
-                routerConfig: _router,
-                debugShowCheckedModeBanner: false,
-              ),
-              Positioned(
-                bottom: 0,
-                left: 0,
-                right: 0,
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
-                  child: activeSession != null
-                      ? ListenableBuilder(
-                          key: const ValueKey('overlay'),
-                          listenable: _router.routerDelegate,
-                          builder: (context, _) {
-                            final currentPath = _router
-                                .routerDelegate
-                                .currentConfiguration
-                                .last
-                                .matchedLocation;
-                            final showOverlay = !currentPath.startsWith(
-                              '/session',
-                            );
-
-                            if (!showOverlay) return const SizedBox.shrink();
-
-                            return SessionStatusBar(
-                              sessionState: activeSession,
-                              onTap: () {
-                                _router.push('/session');
-                              },
-                              onFinish: () {
-                                context.read<SessionBloc>().add(
-                                  const FinishSession(),
-                                );
-                                _router.push(
-                                  '/session/summary/${activeSession.session.id}',
-                                );
-                              },
-                              onAbandon: () async {
-                                final dialogContext =
-                                    rootNavigatorKey.currentContext;
-                                if (dialogContext == null) return;
-
-                                final shouldAbandon = await showDialog<bool>(
-                                  context: dialogContext,
-                                  builder: (context) => AlertDialog(
-                                    title: const Text('Abandon Workout?'),
-                                    content: const Text(
-                                      'Your progress will be lost.',
-                                    ),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () =>
-                                            Navigator.of(context).pop(false),
-                                        child: const Text('Go Back'),
-                                      ),
-                                      TextButton(
-                                        onPressed: () =>
-                                            Navigator.of(context).pop(true),
-                                        style: TextButton.styleFrom(
-                                          foregroundColor: Colors.red,
-                                        ),
-                                        child: const Text('Abandon'),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                                if (shouldAbandon == true && context.mounted) {
-                                  context.read<SessionBloc>().add(
-                                    const AbortSession(),
-                                  );
-                                  _router.go('/');
-                                }
-                              },
-                            );
-                          },
-                        )
-                      : const SizedBox.shrink(key: ValueKey('empty')),
-                ),
-              ),
-            ],
-          );
+      child: BlocListener<SessionBloc, SessionState>(
+        listener: (context, state) {
+          if (state is SessionActive) {
+            _sessionNotificationActive = true;
+            _notificationService.showSessionNotification(
+              programName: state.session.programName,
+              elapsed: state.formattedTime,
+            );
+          } else {
+            if (_sessionNotificationActive) {
+              _sessionNotificationActive = false;
+              _notificationService.dismissSessionNotification();
+            }
+          }
         },
+        child: BlocBuilder<ThemeBloc, ThemeState>(
+          builder: (context, themeState) {
+            final platformBrightness = MediaQuery.platformBrightnessOf(context);
+            final theme = ThemeBloc.getTheme(
+              themeState.mode,
+              platformBrightness,
+            );
+
+            return BlocBuilder<SessionBloc, SessionState>(
+              builder: (context, sessionState) {
+                final activeSession = sessionState is SessionActive
+                    ? sessionState
+                    : null;
+
+                return Stack(
+                  alignment: Alignment.topLeft,
+                  children: [
+                    MaterialApp.router(
+                      title: 'Gym Tracker',
+                      theme: theme,
+                      routerConfig: _router,
+                      debugShowCheckedModeBanner: false,
+                    ),
+                    Positioned(
+                      bottom: 0,
+                      left: 0,
+                      right: 0,
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 200),
+                        child: activeSession != null
+                            ? ListenableBuilder(
+                                key: const ValueKey('overlay'),
+                                listenable: _router.routerDelegate,
+                                builder: (context, _) {
+                                  final currentPath = _router
+                                      .routerDelegate
+                                      .currentConfiguration
+                                      .last
+                                      .matchedLocation;
+                                  final showOverlay = !currentPath.startsWith(
+                                    '/session',
+                                  );
+
+                                  if (!showOverlay) {
+                                    return const SizedBox.shrink();
+                                  }
+
+                                  return BlocBuilder<SessionBloc, SessionState>(
+                                    builder: (context, liveState) {
+                                      final liveSession =
+                                          liveState is SessionActive
+                                          ? liveState
+                                          : activeSession;
+                                      return SessionStatusBar(
+                                        sessionState: liveSession,
+                                        onTap: () {
+                                          _router.push('/session');
+                                        },
+                                        onFinish: () async {
+                                          final captured = liveSession;
+                                          if (!hasUnfinishedSets(captured)) {
+                                            context.read<SessionBloc>().add(
+                                              const FinishSession(),
+                                            );
+                                            _router.push(
+                                              '/session/summary/${captured.session.id}',
+                                            );
+                                            return;
+                                          }
+
+                                          final dialogContext =
+                                              rootNavigatorKey.currentContext;
+                                          if (dialogContext == null) return;
+
+                                          final count = unfinishedSetCount(
+                                            captured,
+                                          );
+                                          final shouldFinish = await showDialog<bool>(
+                                            context: dialogContext,
+                                            builder: (context) => AlertDialog(
+                                              title: const Text(
+                                                'Finish Workout?',
+                                              ),
+                                              content: Text(
+                                                'You have $count unfinished set${count == 1 ? '' : 's'}. Finish anyway?',
+                                              ),
+                                              actions: [
+                                                TextButton(
+                                                  onPressed: () => Navigator.of(
+                                                    context,
+                                                  ).pop(false),
+                                                  child: const Text('Cancel'),
+                                                ),
+                                                TextButton(
+                                                  onPressed: () => Navigator.of(
+                                                    context,
+                                                  ).pop(true),
+                                                  child: const Text('Finish'),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                          if (shouldFinish == true &&
+                                              context.mounted) {
+                                            context.read<SessionBloc>().add(
+                                              const FinishSession(),
+                                            );
+                                            _router.push(
+                                              '/session/summary/${captured.session.id}',
+                                            );
+                                          }
+                                        },
+                                        onAbandon: () async {
+                                          final dialogContext =
+                                              rootNavigatorKey.currentContext;
+                                          if (dialogContext == null) return;
+
+                                          final shouldAbandon =
+                                              await showDialog<bool>(
+                                                context: dialogContext,
+                                                builder: (context) => AlertDialog(
+                                                  title: const Text(
+                                                    'Abandon Workout?',
+                                                  ),
+                                                  content: const Text(
+                                                    'Your progress will be lost.',
+                                                  ),
+                                                  actions: [
+                                                    TextButton(
+                                                      onPressed: () =>
+                                                          Navigator.of(
+                                                            context,
+                                                          ).pop(false),
+                                                      child: const Text(
+                                                        'Go Back',
+                                                      ),
+                                                    ),
+                                                    TextButton(
+                                                      onPressed: () =>
+                                                          Navigator.of(
+                                                            context,
+                                                          ).pop(true),
+                                                      style:
+                                                          TextButton.styleFrom(
+                                                            foregroundColor:
+                                                                Colors.red,
+                                                          ),
+                                                      child: const Text(
+                                                        'Abandon',
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              );
+                                          if (shouldAbandon == true &&
+                                              context.mounted) {
+                                            context.read<SessionBloc>().add(
+                                              const AbortSession(),
+                                            );
+                                            _router.go('/');
+                                          }
+                                        },
+                                      );
+                                    },
+                                  );
+                                },
+                              )
+                            : const SizedBox.shrink(key: ValueKey('empty')),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }
