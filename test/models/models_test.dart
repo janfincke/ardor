@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gym_session_tracker/models/models.dart';
+import 'package:ardor/models/models.dart';
 
 void main() {
   group('Exercise', () {

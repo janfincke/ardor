@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sqflite/sqflite.dart';
-import 'package:gym_session_tracker/database/database_helper.dart';
-import 'package:gym_session_tracker/models/models.dart';
-import 'package:gym_session_tracker/repositories/repositories.dart';
+import 'package:ardor/database/database_helper.dart';
+import 'package:ardor/models/models.dart';
+import 'package:ardor/repositories/repositories.dart';
 
 class MockDatabaseHelper extends Mock implements DatabaseHelper {}
 
@@ -182,6 +182,26 @@ void main() {
           {'completed_at': completedAt.millisecondsSinceEpoch},
           where: 'id = ?',
           whereArgs: ['s1'],
+        ),
+      ).called(1);
+    });
+
+    test('deleteSetLog executes correct SQL', () async {
+      when(
+        () => mockDatabase.delete(
+          any(),
+          where: any(named: 'where'),
+          whereArgs: any(named: 'whereArgs'),
+        ),
+      ).thenAnswer((_) async => 1);
+
+      await sessionRepository.deleteSetLog('sl1');
+
+      verify(
+        () => mockDatabase.delete(
+          'set_logs',
+          where: 'id = ?',
+          whereArgs: ['sl1'],
         ),
       ).called(1);
     });

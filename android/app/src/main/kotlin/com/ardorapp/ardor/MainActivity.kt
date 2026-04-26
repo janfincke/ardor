@@ -1,4 +1,4 @@
-package com.gymtracker.gym_session_tracker
+package com.ardorapp.ardor
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -1,9 +1,9 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:gym_session_tracker/blocs/session/session.dart';
-import 'package:gym_session_tracker/models/models.dart';
-import 'package:gym_session_tracker/repositories/repositories.dart';
+import 'package:ardor/blocs/session/session.dart';
+import 'package:ardor/models/models.dart';
+import 'package:ardor/repositories/repositories.dart';
 
 class MockSessionRepository extends Mock implements SessionRepository {}
 
@@ -55,6 +55,57 @@ void main() {
   setUp(() {
     mockRepository = MockSessionRepository();
   });
+
+  final testSetLog = SetLog(
+    id: 'sl1',
+    setNumber: 1,
+    targetReps: 10,
+    actualReps: 10,
+    targetWeight: 80.0,
+    actualWeight: 80.0,
+    completed: false,
+  );
+
+  final testExerciseLog = ExerciseLog(
+    id: 'el1',
+    exerciseId: 'e1',
+    exerciseName: 'Bench Press',
+    setLogs: [],
+  );
+
+  final testExerciseLogWithSet = ExerciseLog(
+    id: 'el1',
+    exerciseId: 'e1',
+    exerciseName: 'Bench Press',
+    setLogs: [
+      SetLog(
+        id: 'sl1',
+        setNumber: 1,
+        targetReps: 10,
+        actualReps: 10,
+        targetWeight: 80.0,
+        actualWeight: 80.0,
+        completed: false,
+      ),
+      SetLog(
+        id: 'sl2',
+        setNumber: 2,
+        targetReps: 10,
+        actualReps: 10,
+        targetWeight: 80.0,
+        actualWeight: 80.0,
+        completed: false,
+      ),
+    ],
+  );
+
+  final testSession = Session(
+    id: 'session1',
+    programId: 'p1',
+    programName: 'Push Day',
+    startedAt: DateTime(2024, 1, 15, 10, 0),
+    exerciseLogs: [],
+  );
 
   group('SessionBloc', () {
     blocTest<SessionBloc, SessionState>(
@@ -132,6 +183,88 @@ void main() {
         isA<SessionActive>(),
         isA<SessionInitial>(),
       ],
+    );
+
+    blocTest<SessionBloc, SessionState>(
+      'AddSet calls saveSetLog with correct exerciseLogId and new set',
+      build: () {
+        when(
+          () => mockRepository.saveSetLog(any(), any(), any()),
+        ).thenAnswer((_) async {});
+        return SessionBloc(sessionRepository: mockRepository);
+      },
+      seed: () => SessionActive(
+        session: Session(
+          id: 'session1',
+          programId: 'p1',
+          programName: 'Push Day',
+          startedAt: DateTime(2024, 1, 15, 10, 0),
+          exerciseLogs: [testExerciseLogWithSet],
+        ),
+        elapsedSeconds: 0,
+      ),
+      act: (bloc) => bloc.add(const AddSet('el1')),
+      wait: const Duration(milliseconds: 50),
+      verify: (_) {
+        final captured = verify(
+          () => mockRepository.saveSetLog(any(), any(), captureAny()),
+        ).captured;
+        final newSet = captured.last as SetLog;
+        expect(newSet.setNumber, 3);
+      },
+    );
+
+    blocTest<SessionBloc, SessionState>(
+      'RemoveSet calls deleteSetLog with the id of the removed set',
+      build: () {
+        when(() => mockRepository.deleteSetLog(any())).thenAnswer((_) async {});
+        return SessionBloc(sessionRepository: mockRepository);
+      },
+      seed: () => SessionActive(
+        session: Session(
+          id: 'session1',
+          programId: 'p1',
+          programName: 'Push Day',
+          startedAt: DateTime(2024, 1, 15, 10, 0),
+          exerciseLogs: [testExerciseLogWithSet],
+        ),
+        elapsedSeconds: 0,
+      ),
+      act: (bloc) =>
+          bloc.add(const RemoveSet(exerciseLogId: 'el1', setNumber: 1)),
+      wait: const Duration(milliseconds: 50),
+      verify: (_) {
+        verify(() => mockRepository.deleteSetLog('sl1')).called(1);
+      },
+    );
+
+    blocTest<SessionBloc, SessionState>(
+      'AbortSession calls repository.delete with sessionId when SessionActive',
+      build: () {
+        when(() => mockRepository.delete(any())).thenAnswer((_) async {});
+        return SessionBloc(sessionRepository: mockRepository);
+      },
+      seed: () => SessionActive(session: testSession, elapsedSeconds: 0),
+      act: (bloc) => bloc.add(const AbortSession()),
+      wait: const Duration(milliseconds: 50),
+      expect: () => [const SessionInitial()],
+      verify: (_) {
+        verify(() => mockRepository.delete('session1')).called(1);
+      },
+    );
+
+    blocTest<SessionBloc, SessionState>(
+      'AbortSession emits SessionInitial even when repository.delete throws',
+      build: () {
+        when(
+          () => mockRepository.delete(any()),
+        ).thenThrow(Exception('DB error'));
+        return SessionBloc(sessionRepository: mockRepository);
+      },
+      seed: () => SessionActive(session: testSession, elapsedSeconds: 0),
+      act: (bloc) => bloc.add(const AbortSession()),
+      wait: const Duration(milliseconds: 50),
+      expect: () => [const SessionInitial()],
     );
   });
 }

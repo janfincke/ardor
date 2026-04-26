@@ -1,9 +1,9 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:gym_session_tracker/blocs/program/program.dart';
-import 'package:gym_session_tracker/models/models.dart';
-import 'package:gym_session_tracker/repositories/repositories.dart';
+import 'package:ardor/blocs/program/program.dart';
+import 'package:ardor/models/models.dart';
+import 'package:ardor/repositories/repositories.dart';
 
 class MockProgramRepository extends Mock implements ProgramRepository {}
 
@@ -65,15 +65,64 @@ void main() {
       'emits [ProgramLoaded] with new program when AddProgram succeeds',
       build: () {
         when(() => mockRepository.create(any())).thenAnswer((_) async {});
-        when(
-          () => mockRepository.getAll(),
-        ).thenAnswer((_) async => [testProgram]);
         return ProgramBloc(programRepository: mockRepository);
       },
       act: (bloc) => bloc.add(AddProgram(testProgram)),
       expect: () => [
         ProgramLoaded([testProgram]),
       ],
+      verify: (_) => verify(() => mockRepository.create(any())).called(1),
+    );
+
+    blocTest<ProgramBloc, ProgramState>(
+      'emits ProgramError when AddProgram create fails',
+      build: () {
+        when(
+          () => mockRepository.create(any()),
+        ).thenThrow(Exception('DB error'));
+        return ProgramBloc(programRepository: mockRepository);
+      },
+      act: (bloc) => bloc.add(AddProgram(testProgram)),
+      expect: () => [isA<ProgramError>()],
+    );
+
+    blocTest<ProgramBloc, ProgramState>(
+      'emits [ProgramLoaded] with updated program when UpdateProgram succeeds',
+      build: () {
+        when(() => mockRepository.update(any())).thenAnswer((_) async {});
+        return ProgramBloc(programRepository: mockRepository);
+      },
+      seed: () => ProgramLoaded([testProgram]),
+      act: (bloc) {
+        final updated = Program(
+          id: 'p1',
+          name: 'Push Day v2',
+          exercises: testProgram.exercises,
+          createdAt: testProgram.createdAt,
+        );
+        bloc.add(UpdateProgram(updated));
+      },
+      expect: () => [
+        isA<ProgramLoaded>().having(
+          (s) => s.programs.first.name,
+          'name',
+          'Push Day v2',
+        ),
+      ],
+      verify: (_) => verify(() => mockRepository.update(any())).called(1),
+    );
+
+    blocTest<ProgramBloc, ProgramState>(
+      'emits ProgramError when UpdateProgram update fails',
+      build: () {
+        when(
+          () => mockRepository.update(any()),
+        ).thenThrow(Exception('DB error'));
+        return ProgramBloc(programRepository: mockRepository);
+      },
+      seed: () => ProgramLoaded([testProgram]),
+      act: (bloc) => bloc.add(UpdateProgram(testProgram)),
+      expect: () => [isA<ProgramError>()],
     );
 
     blocTest<ProgramBloc, ProgramState>(

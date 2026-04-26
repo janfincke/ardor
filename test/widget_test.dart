@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gym_session_tracker/main.dart';
+import 'package:ardor/main.dart';
 
 void main() {
   testWidgets('App smoke test', (WidgetTester tester) async {
