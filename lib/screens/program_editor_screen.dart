@@ -56,10 +56,26 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) => _AddExerciseSheet(
+      builder: (sheetContext) => _ExerciseSheet(
         onAdd: (exercise) {
           setState(() {
             _exercises.add(exercise);
+          });
+        },
+      ),
+    );
+  }
+
+  void _showEditExerciseSheet(Exercise exercise, int index) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => _ExerciseSheet(
+        exercise: exercise,
+        onAdd: (_) {},
+        onSave: (updated) {
+          setState(() {
+            _exercises[index] = updated;
           });
         },
       ),
@@ -79,10 +95,8 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
     );
 
     if (isEditing) {
-      await _programRepository.update(program);
       bloc.add(UpdateProgram(program));
     } else {
-      await _programRepository.create(program);
       bloc.add(AddProgram(program));
     }
 
@@ -195,6 +209,9 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
                                 onDelete: () {
                                   setState(() => _exercises.removeAt(index));
                                 },
+                                onEdit: () {
+                                  _showEditExerciseSheet(exercise, index);
+                                },
                               );
                             },
                           ),
@@ -209,12 +226,14 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
 class _ExerciseEditorTile extends StatelessWidget {
   final Exercise exercise;
   final VoidCallback onDelete;
+  final VoidCallback onEdit;
   final int index;
 
   const _ExerciseEditorTile({
     super.key,
     required this.exercise,
     required this.onDelete,
+    required this.onEdit,
     required this.index,
   });
 
@@ -239,6 +258,11 @@ class _ExerciseEditorTile extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(
+                icon: const Icon(Icons.edit),
+                onPressed: onEdit,
+                tooltip: 'Edit Sets',
+              ),
+              IconButton(
                 icon: const Icon(Icons.delete_outline),
                 onPressed: onDelete,
               ),
@@ -257,22 +281,33 @@ class _ExerciseEditorTile extends StatelessWidget {
   }
 }
 
-class _AddExerciseSheet extends StatefulWidget {
+class _ExerciseSheet extends StatefulWidget {
+  final Exercise? exercise;
   final Function(Exercise) onAdd;
+  final Function(Exercise)? onSave;
 
-  const _AddExerciseSheet({required this.onAdd});
+  const _ExerciseSheet({this.exercise, required this.onAdd, this.onSave});
 
   @override
-  State<_AddExerciseSheet> createState() => _AddExerciseSheetState();
+  State<_ExerciseSheet> createState() => _ExerciseSheetState();
 }
 
-class _AddExerciseSheetState extends State<_AddExerciseSheet> {
+class _ExerciseSheetState extends State<_ExerciseSheet> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
+  late final TextEditingController _nameController;
   final _uuid = const Uuid();
-  final List<ExerciseSet> _sets = [
-    const ExerciseSet(id: 'temp_1', reps: 10, weight: null),
-  ];
+  late List<ExerciseSet> _sets;
+
+  bool get isEditing => widget.exercise != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.exercise?.name ?? '');
+    _sets = widget.exercise != null
+        ? List.from(widget.exercise!.sets)
+        : [const ExerciseSet(id: 'temp_1', reps: 10, weight: null)];
+  }
 
   @override
   void dispose() {
@@ -314,12 +349,12 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
     );
   }
 
-  void _addExercise() {
+  void _submit() {
     if (!_formKey.currentState!.validate()) return;
     if (_sets.isEmpty) return;
 
     final exercise = Exercise(
-      id: _uuid.v4(),
+      id: widget.exercise?.id ?? _uuid.v4(),
       name: _nameController.text.trim(),
       sets: _sets
           .map(
@@ -328,7 +363,11 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
           .toList(),
     );
 
-    widget.onAdd(exercise);
+    if (isEditing) {
+      widget.onSave?.call(exercise);
+    } else {
+      widget.onAdd(exercise);
+    }
     Navigator.pop(context);
   }
 
@@ -348,7 +387,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Add Exercise',
+                  isEditing ? 'Edit Exercise' : 'Add Exercise',
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 24),
@@ -358,6 +397,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
                     labelText: 'Exercise Name',
                     hintText: 'e.g., Bench Press',
                   ),
+                  enabled: !isEditing,
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
                       return 'Please enter an exercise name';
@@ -456,8 +496,8 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
                 ),
                 const SizedBox(height: 24),
                 ElevatedButton(
-                  onPressed: _addExercise,
-                  child: const Text('Add Exercise'),
+                  onPressed: _submit,
+                  child: Text(isEditing ? 'Save' : 'Add Exercise'),
                 ),
               ],
             ),
