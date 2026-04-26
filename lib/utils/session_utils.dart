@@ -3,6 +3,17 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../blocs/blocs.dart';
 
+/// Returns the number of incomplete sets in the active session.
+int unfinishedSetCount(SessionActive state) {
+  return state.session.exerciseLogs
+      .expand((e) => e.setLogs)
+      .where((s) => !s.completed)
+      .length;
+}
+
+/// Returns true if any set is not yet completed.
+bool hasUnfinishedSets(SessionActive state) => unfinishedSetCount(state) > 0;
+
 Future<void> handleStartSession(BuildContext context, String programId) async {
   final sessionBloc = context.read<SessionBloc>();
   final state = sessionBloc.state;

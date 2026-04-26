@@ -5,6 +5,7 @@ import '../blocs/blocs.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
 import '../theme.dart';
+import '../utils/session_utils.dart';
 
 class ActiveSessionScreen extends StatefulWidget {
   final String? programId;
@@ -35,6 +36,38 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
   void dispose() {
     _sessionStarted = false;
     super.dispose();
+  }
+
+  Future<void> _showFinishDialog(SessionActive state) async {
+    if (!hasUnfinishedSets(state)) {
+      if (mounted) context.read<SessionBloc>().add(const FinishSession());
+      return;
+    }
+
+    final count = unfinishedSetCount(state);
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Finish Workout?'),
+        content: Text(
+          'You have $count unfinished set${count == 1 ? '' : 's'}. Finish anyway?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Finish'),
+          ),
+        ],
+      ),
+    );
+
+    if (result == true && mounted) {
+      context.read<SessionBloc>().add(const FinishSession());
+    }
   }
 
   Future<void> _showAbandonDialog() async {
@@ -130,15 +163,7 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
 
   Widget _buildActiveSession(BuildContext context, SessionActive state) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(state.session.programName),
-        actions: [
-          TextButton(
-            onPressed: _showAbandonDialog,
-            child: const Text('Abandon'),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: Text(state.session.programName)),
       body: Column(
         children: [
           Container(
@@ -177,6 +202,14 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
                       ),
                     );
                   },
+                  onUndoComplete: (setNumber) {
+                    context.read<SessionBloc>().add(
+                      UndoCompleteSet(
+                        exerciseLogId: exerciseLog.id,
+                        setNumber: setNumber,
+                      ),
+                    );
+                  },
                   onAddSet: () {
                     context.read<SessionBloc>().add(AddSet(exerciseLog.id));
                   },
@@ -199,15 +232,12 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  IconButton(
-                    onPressed: () => context.pop(),
-                    icon: const Icon(Icons.arrow_back),
-                    tooltip: 'Back',
+                  OutlinedButton(
+                    onPressed: _showAbandonDialog,
+                    child: const Text('Abandon'),
                   ),
                   FilledButton(
-                    onPressed: () {
-                      context.read<SessionBloc>().add(const FinishSession());
-                    },
+                    onPressed: () => _showFinishDialog(state),
                     child: const Text('Finish'),
                   ),
                 ],
@@ -223,12 +253,14 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
 class _ExerciseCard extends StatefulWidget {
   final ExerciseLog exerciseLog;
   final Function(int setNumber, int reps, double weight) onSetComplete;
+  final Function(int setNumber) onUndoComplete;
   final VoidCallback onAddSet;
   final Function(int setNumber) onRemoveSet;
 
   const _ExerciseCard({
     required this.exerciseLog,
     required this.onSetComplete,
+    required this.onUndoComplete,
     required this.onAddSet,
     required this.onRemoveSet,
   });
@@ -329,6 +361,7 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                     setLog.targetWeight;
                 widget.onSetComplete(setLog.setNumber, reps, weight);
               },
+              onUndo: () => widget.onUndoComplete(setLog.setNumber),
               onRemove: () => widget.onRemoveSet(setLog.setNumber),
             );
           }),
@@ -351,6 +384,7 @@ class _SetRow extends StatelessWidget {
   final TextEditingController repsController;
   final TextEditingController weightController;
   final VoidCallback onComplete;
+  final VoidCallback onUndo;
   final bool canRemove;
   final VoidCallback onRemove;
 
@@ -359,6 +393,7 @@ class _SetRow extends StatelessWidget {
     required this.repsController,
     required this.weightController,
     required this.onComplete,
+    required this.onUndo,
     required this.canRemove,
     required this.onRemove,
   });
@@ -418,7 +453,11 @@ class _SetRow extends StatelessWidget {
           ),
           const Spacer(),
           if (setLog.completed)
-            const Icon(Icons.check_circle, color: Colors.green)
+            IconButton(
+              icon: const Icon(Icons.undo, color: Colors.orange),
+              onPressed: onUndo,
+              tooltip: 'Undo',
+            )
           else
             IconButton(icon: const Icon(Icons.check), onPressed: onComplete),
           if (canRemove)

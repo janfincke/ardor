@@ -73,18 +73,6 @@ class SessionStatusBar extends StatelessWidget {
 
                     const SizedBox(width: 8),
 
-                    // Finish button
-                    FilledButton.tonal(
-                      onPressed: onFinish,
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        minimumSize: const Size(0, 36),
-                      ),
-                      child: const Text('Finish'),
-                    ),
-
-                    const SizedBox(width: 4),
-
                     // Abandon button with extra touch target
                     SizedBox(
                       height: 48,
@@ -96,6 +84,18 @@ class SessionStatusBar extends StatelessWidget {
                         ),
                         child: const Text('Abandon'),
                       ),
+                    ),
+
+                    const SizedBox(width: 4),
+
+                    // Finish button
+                    FilledButton.tonal(
+                      onPressed: onFinish,
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        minimumSize: const Size(0, 36),
+                      ),
+                      child: const Text('Finish'),
                     ),
                   ],
                 ),
