@@ -99,6 +99,18 @@ class SessionRepository {
 
   Future<Session?> getInProgressSession({Duration? maxAge}) async {
     final db = await _dbHelper.database;
+
+    // Delete stale incomplete sessions older than 2 hours
+    const staleThreshold = Duration(hours: 2);
+    final staleCutoff = DateTime.now()
+        .subtract(staleThreshold)
+        .millisecondsSinceEpoch;
+    await db.delete(
+      'sessions',
+      where: 'completed_at IS NULL AND started_at < ?',
+      whereArgs: [staleCutoff],
+    );
+
     String whereClause = 'completed_at IS NULL';
     List<dynamic> whereArgs = [];
 
@@ -204,6 +216,11 @@ class SessionRepository {
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
+  Future<void> deleteSetLog(String setLogId) async {
+    final db = await _dbHelper.database;
+    await db.delete('set_logs', where: 'id = ?', whereArgs: [setLogId]);
+  }
+
   Future<void> completeSession(String sessionId, DateTime completedAt) async {
     final db = await _dbHelper.database;
     await db.update(
@@ -271,11 +288,18 @@ class SessionRepository {
     String sessionId,
     ExerciseLog exerciseLog,
   ) async {
+    // Derive target values from setLogs
+    final firstSet = exerciseLog.setLogs.isNotEmpty
+        ? exerciseLog.setLogs.first
+        : null;
     await db.insert('exercise_logs', {
       'id': exerciseLog.id,
       'session_id': sessionId,
       'exercise_id': exerciseLog.exerciseId,
       'exercise_name': exerciseLog.exerciseName,
+      'target_sets': exerciseLog.setLogs.length,
+      'target_reps': firstSet?.targetReps ?? 0,
+      'target_weight': firstSet?.targetWeight ?? 0.0,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
 
     for (final setLog in exerciseLog.setLogs) {
