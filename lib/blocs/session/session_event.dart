@@ -88,6 +88,13 @@ class ResetSession extends SessionEvent {
   const ResetSession();
 }
 
+/// Signals intent to abandon the current session.
+/// Unlike ResetSession, this is explicit user abandonment that doesn't
+/// complete the session — progress is kept in DB as partial session.
+class AbortSession extends SessionEvent {
+  const AbortSession();
+}
+
 class AddSet extends SessionEvent {
   final String exerciseLogId;
 
