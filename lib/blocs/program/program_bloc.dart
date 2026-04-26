@@ -32,11 +32,16 @@ class ProgramBloc extends Bloc<ProgramEvent, ProgramState> {
     AddProgram event,
     Emitter<ProgramState> emit,
   ) async {
-    final currentState = state;
-    if (currentState is ProgramLoaded) {
-      emit(ProgramLoaded([...currentState.programs, event.program]));
-    } else {
-      emit(ProgramLoaded([event.program]));
+    try {
+      await _programRepository.create(event.program);
+      final currentState = state;
+      if (currentState is ProgramLoaded) {
+        emit(ProgramLoaded([...currentState.programs, event.program]));
+      } else {
+        emit(ProgramLoaded([event.program]));
+      }
+    } catch (e) {
+      emit(ProgramError('Failed to save program: ${e.toString()}'));
     }
   }
 
@@ -45,11 +50,15 @@ class ProgramBloc extends Bloc<ProgramEvent, ProgramState> {
     Emitter<ProgramState> emit,
   ) async {
     final currentState = state;
-    if (currentState is ProgramLoaded) {
+    if (currentState is! ProgramLoaded) return;
+    try {
+      await _programRepository.update(event.program);
       final updatedPrograms = currentState.programs.map((p) {
         return p.id == event.program.id ? event.program : p;
       }).toList();
       emit(ProgramLoaded(updatedPrograms));
+    } catch (e) {
+      emit(ProgramError('Failed to update program: ${e.toString()}'));
     }
   }
 
