@@ -15,6 +15,11 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Gym Tracker'),
         actions: [
+          IconButton(
+            onPressed: () => context.push('/settings'),
+            icon: const Icon(Icons.settings),
+            tooltip: 'Settings',
+          ),
           BlocBuilder<ProgramBloc, ProgramState>(
             builder: (context, state) {
               if (state is ProgramLoaded && state.programs.isNotEmpty) {

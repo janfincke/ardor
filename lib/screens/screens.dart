@@ -5,3 +5,4 @@ export 'history_detail_screen.dart';
 export 'program_detail_screen.dart';
 export 'program_editor_screen.dart';
 export 'session_summary_screen.dart';
+export 'settings_screen.dart';

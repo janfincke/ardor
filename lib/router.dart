@@ -57,6 +57,11 @@ GoRouter createRouter([String initialLocation = '/']) {
         },
       ),
       GoRoute(
+        path: '/settings',
+        name: 'settings',
+        builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
         path: '/history',
         name: 'history',
         builder: (context, state) => const HistoryScreen(),
