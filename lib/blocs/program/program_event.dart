@@ -38,13 +38,3 @@ class DeleteProgram extends ProgramEvent {
   @override
   List<Object?> get props => [programId];
 }
-
-class RenameProgram extends ProgramEvent {
-  final String programId;
-  final String newName;
-
-  const RenameProgram({required this.programId, required this.newName});
-
-  @override
-  List<Object?> get props => [programId, newName];
-}

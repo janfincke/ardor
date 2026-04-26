@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../blocs/blocs.dart';
 import '../models/models.dart';
 import '../theme.dart';
+import '../utils/session_utils.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -110,7 +111,7 @@ class HomeScreen extends StatelessWidget {
                     },
                     onStart: () {
                       if (program.exercises.isNotEmpty) {
-                        context.push('/session/${program.id}');
+                        handleStartSession(context, program.id);
                       } else {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('Add exercises first')),
@@ -118,7 +119,6 @@ class HomeScreen extends StatelessWidget {
                       }
                     },
                     onEdit: () => context.push('/program/edit/${program.id}'),
-                    onRename: () => _showRenameDialog(context, program),
                   ),
               ],
             );
@@ -129,44 +129,6 @@ class HomeScreen extends StatelessWidget {
       ),
     );
   }
-
-  Future<void> _showRenameDialog(BuildContext context, Program program) async {
-    final controller = TextEditingController(text: program.name);
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Rename Program'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Program Name',
-            border: OutlineInputBorder(),
-          ),
-          onSubmitted: (value) => Navigator.of(context).pop(value),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
-            child: const Text('Rename'),
-          ),
-        ],
-      ),
-    );
-
-    if (result != null && result.isNotEmpty && result != program.name) {
-      context.read<ProgramBloc>().add(
-        RenameProgram(programId: program.id, newName: result),
-      );
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Renamed to "$result"')));
-    }
-  }
 }
 
 class _ProgramListTile extends StatelessWidget {
@@ -175,7 +137,6 @@ class _ProgramListTile extends StatelessWidget {
   final VoidCallback onDelete;
   final VoidCallback onStart;
   final VoidCallback onEdit;
-  final VoidCallback onRename;
 
   const _ProgramListTile({
     required this.program,
@@ -183,7 +144,6 @@ class _ProgramListTile extends StatelessWidget {
     required this.onDelete,
     required this.onStart,
     required this.onEdit,
-    required this.onRename,
   });
 
   @override
@@ -209,25 +169,9 @@ class _ProgramListTile extends StatelessWidget {
             bottom: 12,
             right: 8,
           ),
-          title: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  program.name,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                  ),
-                ),
-              ),
-              IconButton(
-                onPressed: onRename,
-                icon: const Icon(Icons.edit, size: 18, color: Colors.grey),
-                tooltip: 'Rename Program',
-                constraints: const BoxConstraints(),
-                padding: EdgeInsets.zero,
-              ),
-            ],
+          title: Text(
+            program.name,
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
           ),
           subtitle: Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -241,6 +185,7 @@ class _ProgramListTile extends StatelessWidget {
             children: [
               IconButton(
                 onPressed: onStart,
+                iconSize: 32,
                 icon: Icon(
                   Icons.play_arrow,
                   color: hasExercises ? Colors.green : Colors.grey,
@@ -249,6 +194,7 @@ class _ProgramListTile extends StatelessWidget {
               ),
               IconButton(
                 onPressed: onEdit,
+                iconSize: 32,
                 icon: const Icon(Icons.settings, color: Colors.grey),
                 tooltip: 'Edit Program',
               ),
