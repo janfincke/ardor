@@ -67,28 +67,12 @@ void main() {
       wait: const Duration(milliseconds: 100),
       expect: () => [
         const SessionLoading(),
-        isA<SessionActive>()
-            .having((s) => s.session.programName, 'programName', 'Push Day')
-            .having((s) => s.expandedExerciseIds.length, 'expanded count', 1),
+        isA<SessionActive>().having(
+          (s) => s.session.programName,
+          'programName',
+          'Push Day',
+        ),
       ],
-    );
-
-    blocTest<SessionBloc, SessionState>(
-      'expands first exercise by default on StartSession',
-      build: () {
-        when(() => mockRepository.create(any())).thenAnswer((_) async {});
-        return SessionBloc(sessionRepository: mockRepository);
-      },
-      act: (bloc) => bloc.add(StartSession(testProgram)),
-      wait: const Duration(milliseconds: 100),
-      verify: (bloc) {
-        final state = bloc.state as SessionActive;
-        expect(state.expandedExerciseIds.isNotEmpty, true);
-        expect(
-          state.session.exerciseLogs.first.id,
-          state.expandedExerciseIds.first,
-        );
-      },
     );
 
     blocTest<SessionBloc, SessionState>(
@@ -148,48 +132,6 @@ void main() {
         isA<SessionActive>(),
         isA<SessionInitial>(),
       ],
-    );
-
-    blocTest<SessionBloc, SessionState>(
-      'auto-collapses exercise when all sets complete',
-      build: () {
-        when(() => mockRepository.create(any())).thenAnswer((_) async {});
-        when(
-          () => mockRepository.saveSetLog(any(), any(), any()),
-        ).thenAnswer((_) async {});
-        return SessionBloc(sessionRepository: mockRepository);
-      },
-      act: (bloc) async {
-        bloc.add(StartSession(testProgram));
-        await Future.delayed(const Duration(milliseconds: 100));
-
-        final state = bloc.state as SessionActive;
-        final exerciseLogId = state.session.exerciseLogs.first.id;
-
-        // Complete all sets for first exercise (3 sets)
-        for (int i = 1; i <= 3; i++) {
-          bloc.add(
-            CompleteSet(
-              exerciseLogId: exerciseLogId,
-              setNumber: i,
-              actualReps: 10,
-              actualWeight: 80,
-            ),
-          );
-          await Future.delayed(const Duration(milliseconds: 10));
-        }
-      },
-      wait: const Duration(milliseconds: 300),
-      verify: (bloc) {
-        final state = bloc.state as SessionActive;
-        // First exercise should be collapsed (all sets done)
-        expect(
-          state.expandedExerciseIds.contains(
-            state.session.exerciseLogs.first.id,
-          ),
-          false,
-        );
-      },
     );
   });
 }

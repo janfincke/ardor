@@ -165,22 +165,8 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
               itemCount: state.session.exerciseLogs.length,
               itemBuilder: (context, index) {
                 final exerciseLog = state.session.exerciseLogs[index];
-                return _ExerciseExpansionTile(
+                return _ExerciseCard(
                   exerciseLog: exerciseLog,
-                  isExpanded: state.expandedExerciseIds.contains(
-                    exerciseLog.id,
-                  ),
-                  onToggle: () {
-                    if (state.expandedExerciseIds.contains(exerciseLog.id)) {
-                      context.read<SessionBloc>().add(
-                        CollapseExercise(exerciseLog.id),
-                      );
-                    } else {
-                      context.read<SessionBloc>().add(
-                        ExpandExercise(exerciseLog.id),
-                      );
-                    }
-                  },
                   onSetComplete: (setNumber, reps, weight) {
                     context.read<SessionBloc>().add(
                       CompleteSet(
@@ -234,28 +220,24 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
   }
 }
 
-class _ExerciseExpansionTile extends StatefulWidget {
+class _ExerciseCard extends StatefulWidget {
   final ExerciseLog exerciseLog;
-  final bool isExpanded;
-  final VoidCallback onToggle;
   final Function(int setNumber, int reps, double weight) onSetComplete;
   final VoidCallback onAddSet;
   final Function(int setNumber) onRemoveSet;
 
-  const _ExerciseExpansionTile({
+  const _ExerciseCard({
     required this.exerciseLog,
-    required this.isExpanded,
-    required this.onToggle,
     required this.onSetComplete,
     required this.onAddSet,
     required this.onRemoveSet,
   });
 
   @override
-  State<_ExerciseExpansionTile> createState() => _ExerciseExpansionTileState();
+  State<_ExerciseCard> createState() => _ExerciseCardState();
 }
 
-class _ExerciseExpansionTileState extends State<_ExerciseExpansionTile> {
+class _ExerciseCardState extends State<_ExerciseCard> {
   late List<TextEditingController> _repsControllers;
   late List<TextEditingController> _weightControllers;
 
@@ -266,7 +248,7 @@ class _ExerciseExpansionTileState extends State<_ExerciseExpansionTile> {
   }
 
   @override
-  void didUpdateWidget(_ExerciseExpansionTile oldWidget) {
+  void didUpdateWidget(_ExerciseCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.exerciseLog.setLogs.length !=
         widget.exerciseLog.setLogs.length) {
@@ -310,15 +292,27 @@ class _ExerciseExpansionTileState extends State<_ExerciseExpansionTile> {
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      child: ExpansionTile(
-        initiallyExpanded: widget.isExpanded,
-        onExpansionChanged: (_) => widget.onToggle(),
-        title: Text(
-          widget.exerciseLog.exerciseName,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Text('$completedCount / $totalCount sets completed'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.exerciseLog.exerciseName,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                Text(
+                  '$completedCount / $totalCount sets',
+                  style: TextStyle(color: Colors.grey[600]),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
           ...widget.exerciseLog.setLogs.map((setLog) {
             final index = setLog.setNumber - 1;
             return _SetRow(

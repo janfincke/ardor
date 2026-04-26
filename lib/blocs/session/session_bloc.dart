@@ -19,8 +19,6 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     on<TickTimer>(_onTickTimer);
     on<UpdateSetLog>(_onUpdateSetLog);
     on<CompleteSet>(_onCompleteSet);
-    on<ExpandExercise>(_onExpandExercise);
-    on<CollapseExercise>(_onCollapseExercise);
     on<FinishSession>(_onFinishSession);
     on<ResetSession>(_onResetSession);
     on<AbortSession>(_onAbortSession);
@@ -81,18 +79,7 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
 
       await _sessionRepository.create(session);
 
-      // Expand first exercise by default
-      final expandedIds = exerciseLogs.isNotEmpty
-          ? {exerciseLogs.first.id}
-          : <String>{};
-
-      emit(
-        SessionActive(
-          session: session,
-          elapsedSeconds: 0,
-          expandedExerciseIds: expandedIds,
-        ),
-      );
+      emit(SessionActive(session: session, elapsedSeconds: 0));
 
       _startTimer();
     } catch (e) {
@@ -117,13 +104,7 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
         emit(SessionCompleted(session));
       } else {
         final elapsed = DateTime.now().difference(session.startedAt).inSeconds;
-        emit(
-          SessionActive(
-            session: session,
-            elapsedSeconds: elapsed,
-            expandedExerciseIds: {},
-          ),
-        );
+        emit(SessionActive(session: session, elapsedSeconds: elapsed));
         _startTimer();
       }
     } catch (e) {
@@ -166,23 +147,11 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
         exerciseLogs: updatedExerciseLogs,
       );
 
-      // Check if all sets for this exercise are complete
       final exerciseLog = updatedExerciseLogs.firstWhere(
         (l) => l.id == event.exerciseLogId,
       );
-      final allComplete = exerciseLog.setLogs.every((s) => s.completed);
 
-      var expandedIds = Set<String>.from(currentState.expandedExerciseIds);
-      if (allComplete) {
-        expandedIds.remove(event.exerciseLogId);
-      }
-
-      emit(
-        currentState.copyWith(
-          session: updatedSession,
-          expandedExerciseIds: expandedIds,
-        ),
-      );
+      emit(currentState.copyWith(session: updatedSession));
 
       // Persist to database
       await _sessionRepository.saveSetLog(
@@ -232,27 +201,7 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
         (s) => s.setNumber == event.setNumber,
       );
 
-      // Check if all sets for this exercise are complete
-      final allComplete = exerciseLog.setLogs.every((s) => s.completed);
-
-      var expandedIds = Set<String>.from(currentState.expandedExerciseIds);
-      if (allComplete) {
-        expandedIds.remove(event.exerciseLogId);
-        // Auto-expand next incomplete exercise
-        final nextIncomplete = updatedExerciseLogs
-            .where((l) => !l.setLogs.every((s) => s.completed))
-            .firstOrNull;
-        if (nextIncomplete != null) {
-          expandedIds.add(nextIncomplete.id);
-        }
-      }
-
-      emit(
-        currentState.copyWith(
-          session: updatedSession,
-          expandedExerciseIds: expandedIds,
-        ),
-      );
+      emit(currentState.copyWith(session: updatedSession));
 
       // Persist immediately
       await _sessionRepository.saveSetLog(
@@ -262,24 +211,6 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
       );
     } catch (e) {
       // Silent fail
-    }
-  }
-
-  void _onExpandExercise(ExpandExercise event, Emitter<SessionState> emit) {
-    final currentState = state;
-    if (currentState is SessionActive) {
-      final expandedIds = Set<String>.from(currentState.expandedExerciseIds)
-        ..add(event.exerciseLogId);
-      emit(currentState.copyWith(expandedExerciseIds: expandedIds));
-    }
-  }
-
-  void _onCollapseExercise(CollapseExercise event, Emitter<SessionState> emit) {
-    final currentState = state;
-    if (currentState is SessionActive) {
-      final expandedIds = Set<String>.from(currentState.expandedExerciseIds)
-        ..remove(event.exerciseLogId);
-      emit(currentState.copyWith(expandedExerciseIds: expandedIds));
     }
   }
 

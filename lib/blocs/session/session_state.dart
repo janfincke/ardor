@@ -19,23 +19,13 @@ class SessionLoading extends SessionState {
 class SessionActive extends SessionState {
   final Session session;
   final int elapsedSeconds;
-  final Set<String> expandedExerciseIds;
 
-  const SessionActive({
-    required this.session,
-    required this.elapsedSeconds,
-    required this.expandedExerciseIds,
-  });
+  const SessionActive({required this.session, required this.elapsedSeconds});
 
-  SessionActive copyWith({
-    Session? session,
-    int? elapsedSeconds,
-    Set<String>? expandedExerciseIds,
-  }) {
+  SessionActive copyWith({Session? session, int? elapsedSeconds}) {
     return SessionActive(
       session: session ?? this.session,
       elapsedSeconds: elapsedSeconds ?? this.elapsedSeconds,
-      expandedExerciseIds: expandedExerciseIds ?? this.expandedExerciseIds,
     );
   }
 
@@ -46,7 +36,7 @@ class SessionActive extends SessionState {
   }
 
   @override
-  List<Object?> get props => [session, elapsedSeconds, expandedExerciseIds];
+  List<Object?> get props => [session, elapsedSeconds];
 }
 
 class SessionCompleted extends SessionState {

@@ -53,24 +53,6 @@ class CompleteSet extends SessionEvent {
   ];
 }
 
-class ExpandExercise extends SessionEvent {
-  final String exerciseLogId;
-
-  const ExpandExercise(this.exerciseLogId);
-
-  @override
-  List<Object?> get props => [exerciseLogId];
-}
-
-class CollapseExercise extends SessionEvent {
-  final String exerciseLogId;
-
-  const CollapseExercise(this.exerciseLogId);
-
-  @override
-  List<Object?> get props => [exerciseLogId];
-}
-
 class FinishSession extends SessionEvent {
   const FinishSession();
 }
