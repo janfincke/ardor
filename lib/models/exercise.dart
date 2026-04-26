@@ -1,27 +1,39 @@
 import 'package:equatable/equatable.dart';
+import 'package:uuid/uuid.dart';
+import 'exercise_set.dart';
 
 class Exercise extends Equatable {
   final String id;
   final String name;
-  final int targetSets;
-  final int targetReps;
-  final double? targetWeight;
+  final List<ExerciseSet> sets;
 
-  const Exercise({
-    required this.id,
-    required this.name,
-    required this.targetSets,
-    required this.targetReps,
-    this.targetWeight,
-  });
+  const Exercise({required this.id, required this.name, required this.sets});
 
   factory Exercise.fromJson(Map<String, dynamic> json) {
+    List<ExerciseSet> parsedSets;
+    if (json.containsKey('sets')) {
+      parsedSets = (json['sets'] as List<dynamic>)
+          .map((e) => ExerciseSet.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } else {
+      // Migrate from old format
+      final int targetSets = json['targetSets'] as int? ?? 1;
+      final int targetReps = json['targetReps'] as int? ?? 10;
+      final double? targetWeight = json['targetWeight'] as double?;
+      parsedSets = List.generate(
+        targetSets,
+        (index) => ExerciseSet(
+          id: const Uuid().v4(),
+          reps: targetReps,
+          weight: targetWeight,
+        ),
+      );
+    }
+
     return Exercise(
       id: json['id'] as String,
       name: json['name'] as String,
-      targetSets: json['targetSets'] as int,
-      targetReps: json['targetReps'] as int,
-      targetWeight: json['targetWeight'] as double?,
+      sets: parsedSets,
     );
   }
 
@@ -29,28 +41,18 @@ class Exercise extends Equatable {
     return {
       'id': id,
       'name': name,
-      'targetSets': targetSets,
-      'targetReps': targetReps,
-      'targetWeight': targetWeight,
+      'sets': sets.map((e) => e.toJson()).toList(),
     };
   }
 
-  Exercise copyWith({
-    String? id,
-    String? name,
-    int? targetSets,
-    int? targetReps,
-    double? targetWeight,
-  }) {
+  Exercise copyWith({String? id, String? name, List<ExerciseSet>? sets}) {
     return Exercise(
       id: id ?? this.id,
       name: name ?? this.name,
-      targetSets: targetSets ?? this.targetSets,
-      targetReps: targetReps ?? this.targetReps,
-      targetWeight: targetWeight ?? this.targetWeight,
+      sets: sets ?? this.sets,
     );
   }
 
   @override
-  List<Object?> get props => [id, name, targetSets, targetReps, targetWeight];
+  List<Object?> get props => [id, name, sets];
 }

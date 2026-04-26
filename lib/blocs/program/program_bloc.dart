@@ -1,5 +1,4 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../models/models.dart';
 import '../../repositories/repositories.dart';
 import 'program_event.dart';
 import 'program_state.dart';
@@ -14,7 +13,6 @@ class ProgramBloc extends Bloc<ProgramEvent, ProgramState> {
     on<AddProgram>(_onAddProgram);
     on<UpdateProgram>(_onUpdateProgram);
     on<DeleteProgram>(_onDeleteProgram);
-    on<RenameProgram>(_onRenameProgram);
   }
 
   Future<void> _onLoadPrograms(
@@ -69,32 +67,6 @@ class ProgramBloc extends Bloc<ProgramEvent, ProgramState> {
         emit(ProgramLoaded(updatedPrograms));
       } catch (e) {
         emit(ProgramError('Failed to delete program: ${e.toString()}'));
-      }
-    }
-  }
-
-  Future<void> _onRenameProgram(
-    RenameProgram event,
-    Emitter<ProgramState> emit,
-  ) async {
-    final currentState = state;
-    if (currentState is ProgramLoaded) {
-      final programIndex = currentState.programs.indexWhere(
-        (p) => p.id == event.programId,
-      );
-      if (programIndex == -1) return;
-
-      final updatedProgram = currentState.programs[programIndex].copyWith(
-        name: event.newName,
-      );
-
-      try {
-        await _programRepository.update(updatedProgram);
-        final updatedPrograms = List<Program>.from(currentState.programs);
-        updatedPrograms[programIndex] = updatedProgram;
-        emit(ProgramLoaded(updatedPrograms));
-      } catch (e) {
-        emit(ProgramError('Failed to rename program: ${e.toString()}'));
       }
     }
   }

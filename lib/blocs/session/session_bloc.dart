@@ -23,6 +23,7 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     on<CollapseExercise>(_onCollapseExercise);
     on<FinishSession>(_onFinishSession);
     on<ResetSession>(_onResetSession);
+    on<AbortSession>(_onAbortSession);
     on<AddSet>(_onAddSet);
     on<RemoveSet>(_onRemoveSet);
   }
@@ -49,25 +50,23 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
       final sessionId = _uuid.v4();
       final exerciseLogs = event.program.exercises.map((exercise) {
         final exerciseLogId = _uuid.v4();
-        final setLogs = List.generate(
-          exercise.targetSets,
-          (index) => SetLog(
+        int setNumber = 1;
+        final setLogs = exercise.sets.map((set) {
+          return SetLog(
             id: _uuid.v4(),
-            setNumber: index + 1,
-            targetReps: exercise.targetReps,
-            actualReps: exercise.targetReps,
-            targetWeight: exercise.targetWeight ?? 0,
-            actualWeight: exercise.targetWeight ?? 0,
+            setNumber: setNumber++,
+            targetReps: set.reps,
+            actualReps: set.reps,
+            targetWeight: set.weight ?? 0,
+            actualWeight: set.weight ?? 0,
             completed: false,
-          ),
-        );
+          );
+        }).toList();
+
         return ExerciseLog(
           id: exerciseLogId,
           exerciseId: exercise.id,
           exerciseName: exercise.name,
-          targetSets: exercise.targetSets,
-          targetReps: exercise.targetReps,
-          targetWeight: exercise.targetWeight ?? 0,
           setLogs: setLogs,
         );
       }).toList();
@@ -135,9 +134,10 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
   void _onTickTimer(TickTimer event, Emitter<SessionState> emit) {
     final currentState = state;
     if (currentState is SessionActive) {
-      emit(
-        currentState.copyWith(elapsedSeconds: currentState.elapsedSeconds + 1),
-      );
+      final elapsed = DateTime.now()
+          .difference(currentState.session.startedAt)
+          .inSeconds;
+      emit(currentState.copyWith(elapsedSeconds: elapsed));
     }
   }
 
@@ -299,6 +299,9 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
         completedAt,
       );
 
+      // Prevent emitting SessionCompleted if state changed (e.g. ResetSession called)
+      if (state is! SessionActive) return;
+
       final completedSession = currentState.session.copyWith(
         completedAt: completedAt,
       );
@@ -314,6 +317,11 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     emit(const SessionInitial());
   }
 
+  void _onAbortSession(AbortSession event, Emitter<SessionState> emit) {
+    _stopTimer();
+    emit(const SessionInitial());
+  }
+
   void _onAddSet(AddSet event, Emitter<SessionState> emit) {
     final currentState = state;
     if (currentState is! SessionActive) return;
@@ -321,13 +329,14 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     final updatedExerciseLogs = currentState.session.exerciseLogs.map((log) {
       if (log.id == event.exerciseLogId) {
         final newSetNumber = log.setLogs.length + 1;
+        final lastSet = log.setLogs.isNotEmpty ? log.setLogs.last : null;
         final newSetLog = SetLog(
           id: _uuid.v4(),
           setNumber: newSetNumber,
-          targetReps: log.targetReps,
-          actualReps: log.targetReps,
-          targetWeight: log.targetWeight,
-          actualWeight: log.targetWeight,
+          targetReps: lastSet?.targetReps ?? 10,
+          actualReps: lastSet?.actualReps ?? 10,
+          targetWeight: lastSet?.targetWeight ?? 0.0,
+          actualWeight: lastSet?.actualWeight ?? 0.0,
           completed: false,
         );
         return log.copyWith(setLogs: [...log.setLogs, newSetLog]);

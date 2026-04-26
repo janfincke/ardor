@@ -17,9 +17,11 @@ void main() {
       Exercise(
         id: 'e1',
         name: 'Bench Press',
-        targetSets: 3,
-        targetReps: 10,
-        targetWeight: 80.0,
+        sets: [
+          ExerciseSet(id: 'set1', reps: 10, weight: 80.0),
+          ExerciseSet(id: 'set2', reps: 10, weight: 80.0),
+          ExerciseSet(id: 'set3', reps: 10, weight: 80.0),
+        ],
       ),
     ],
     createdAt: DateTime(2024, 1, 15),
@@ -83,34 +85,6 @@ void main() {
       seed: () => ProgramLoaded([testProgram]),
       act: (bloc) => bloc.add(const DeleteProgram('p1')),
       expect: () => [ProgramLoaded([])],
-    );
-
-    blocTest<ProgramBloc, ProgramState>(
-      'emits updated program when RenameProgram succeeds',
-      build: () {
-        when(() => mockRepository.update(any())).thenAnswer((_) async {});
-        return ProgramBloc(programRepository: mockRepository);
-      },
-      seed: () => ProgramLoaded([testProgram]),
-      act: (bloc) =>
-          bloc.add(const RenameProgram(programId: 'p1', newName: 'Pull Day')),
-      expect: () => [
-        ProgramLoaded([testProgram.copyWith(name: 'Pull Day')]),
-      ],
-    );
-
-    blocTest<ProgramBloc, ProgramState>(
-      'emits ProgramError when RenameProgram fails',
-      build: () {
-        when(
-          () => mockRepository.update(any()),
-        ).thenThrow(Exception('DB error'));
-        return ProgramBloc(programRepository: mockRepository);
-      },
-      seed: () => ProgramLoaded([testProgram]),
-      act: (bloc) =>
-          bloc.add(const RenameProgram(programId: 'p1', newName: 'Pull Day')),
-      expect: () => [isA<ProgramError>()],
     );
 
     test('initial state is ProgramInitial', () {

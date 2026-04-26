@@ -14,7 +14,7 @@ class Program extends Equatable {
     required this.createdAt,
   });
 
-  int get totalSets => exercises.fold(0, (sum, e) => sum + e.targetSets);
+  int get totalSets => exercises.fold(0, (sum, e) => sum + e.sets.length);
 
   factory Program.fromJson(Map<String, dynamic> json) {
     return Program(

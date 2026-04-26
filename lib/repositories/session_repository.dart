@@ -97,6 +97,27 @@ class SessionRepository {
     return sessions;
   }
 
+  Future<Session?> getInProgressSession({Duration? maxAge}) async {
+    final db = await _dbHelper.database;
+    String whereClause = 'completed_at IS NULL';
+    List<dynamic> whereArgs = [];
+
+    if (maxAge != null) {
+      final cutoff = DateTime.now().subtract(maxAge).millisecondsSinceEpoch;
+      whereClause += ' AND started_at >= ?';
+      whereArgs.add(cutoff);
+    }
+
+    final maps = await db.query(
+      'sessions',
+      where: whereClause,
+      whereArgs: whereArgs,
+      limit: 1,
+    );
+    if (maps.isEmpty) return null;
+    return getById(maps.first['id'] as String);
+  }
+
   Future<void> create(Session session) async {
     final db = await _dbHelper.database;
     await db.insert('sessions', {
@@ -211,9 +232,6 @@ class SessionRepository {
           id: map['id'] as String,
           exerciseId: map['exercise_id'] as String,
           exerciseName: map['exercise_name'] as String,
-          targetSets: map['target_sets'] as int,
-          targetReps: map['target_reps'] as int,
-          targetWeight: (map['target_weight'] as num).toDouble(),
           setLogs: setLogs,
         ),
       );
@@ -258,9 +276,6 @@ class SessionRepository {
       'session_id': sessionId,
       'exercise_id': exerciseLog.exerciseId,
       'exercise_name': exerciseLog.exerciseName,
-      'target_sets': exerciseLog.targetSets,
-      'target_reps': exerciseLog.targetReps,
-      'target_weight': exerciseLog.targetWeight,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
 
     for (final setLog in exerciseLog.setLogs) {

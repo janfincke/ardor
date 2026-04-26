@@ -7,45 +7,54 @@ void main() {
       final json = {
         'id': 'ex1',
         'name': 'Bench Press',
-        'targetSets': 3,
-        'targetReps': 10,
-        'targetWeight': 100.0,
+        'sets': [
+          {'id': 'set1', 'reps': 10, 'weight': 100.0},
+          {'id': 'set2', 'reps': 10, 'weight': 100.0},
+          {'id': 'set3', 'reps': 10, 'weight': 100.0},
+        ],
       };
 
       final exercise = Exercise.fromJson(json);
 
       expect(exercise.id, 'ex1');
       expect(exercise.name, 'Bench Press');
-      expect(exercise.targetSets, 3);
-      expect(exercise.targetReps, 10);
-      expect(exercise.targetWeight, 100.0);
+      expect(exercise.sets.length, 3);
+      expect(exercise.sets.first.reps, 10);
+      expect(exercise.sets.first.weight, 100.0);
     });
 
     test('toJson produces correct map', () {
       const exercise = Exercise(
         id: 'ex1',
         name: 'Squat',
-        targetSets: 4,
-        targetReps: 8,
-        targetWeight: 80.0,
+        sets: [
+          ExerciseSet(id: 'set1', reps: 8, weight: 80.0),
+          ExerciseSet(id: 'set2', reps: 8, weight: 80.0),
+          ExerciseSet(id: 'set3', reps: 8, weight: 80.0),
+          ExerciseSet(id: 'set4', reps: 8, weight: 80.0),
+        ],
       );
 
       final json = exercise.toJson();
 
       expect(json['id'], 'ex1');
       expect(json['name'], 'Squat');
-      expect(json['targetSets'], 4);
-      expect(json['targetReps'], 8);
-      expect(json['targetWeight'], 80.0);
+      expect((json['sets'] as List).length, 4);
+      expect(json['sets'][0]['reps'], 8);
+      expect(json['sets'][0]['weight'], 80.0);
     });
 
     test('roundtrip preserves data', () {
       const original = Exercise(
         id: 'ex1',
         name: 'Deadlift',
-        targetSets: 5,
-        targetReps: 5,
-        targetWeight: 120.0,
+        sets: [
+          ExerciseSet(id: 'set1', reps: 5, weight: 120.0),
+          ExerciseSet(id: 'set2', reps: 5, weight: 120.0),
+          ExerciseSet(id: 'set3', reps: 5, weight: 120.0),
+          ExerciseSet(id: 'set4', reps: 5, weight: 120.0),
+          ExerciseSet(id: 'set5', reps: 5, weight: 120.0),
+        ],
       );
 
       final restored = Exercise.fromJson(original.toJson());
@@ -57,15 +66,17 @@ void main() {
       final json = {
         'id': 'ex1',
         'name': 'Pull-up',
-        'targetSets': 3,
-        'targetReps': 12,
-        'targetWeight': null,
+        'sets': [
+          {'id': 'set1', 'reps': 12, 'weight': null},
+          {'id': 'set2', 'reps': 12, 'weight': null},
+          {'id': 'set3', 'reps': 12, 'weight': null},
+        ],
       };
 
       final exercise = Exercise.fromJson(json);
 
-      expect(exercise.targetWeight, null);
-      expect(exercise.toJson()['targetWeight'], null);
+      expect(exercise.sets.first.weight, null);
+      expect(exercise.toJson()['sets'][0]['weight'], null);
     });
   });
 
@@ -75,8 +86,25 @@ void main() {
         id: 'p1',
         name: 'Push Day',
         exercises: const [
-          Exercise(id: 'e1', name: 'Bench', targetSets: 3, targetReps: 10),
-          Exercise(id: 'e2', name: 'OHP', targetSets: 4, targetReps: 8),
+          Exercise(
+            id: 'e1',
+            name: 'Bench',
+            sets: [
+              ExerciseSet(id: 's1', reps: 10),
+              ExerciseSet(id: 's2', reps: 10),
+              ExerciseSet(id: 's3', reps: 10),
+            ],
+          ),
+          Exercise(
+            id: 'e2',
+            name: 'OHP',
+            sets: [
+              ExerciseSet(id: 's4', reps: 8),
+              ExerciseSet(id: 's5', reps: 8),
+              ExerciseSet(id: 's6', reps: 8),
+              ExerciseSet(id: 's7', reps: 8),
+            ],
+          ),
         ],
         createdAt: DateTime.now(),
       );
@@ -92,9 +120,12 @@ void main() {
           Exercise(
             id: 'e1',
             name: 'Row',
-            targetSets: 4,
-            targetReps: 10,
-            targetWeight: 60.0,
+            sets: [
+              ExerciseSet(id: 's1', reps: 10, weight: 60.0),
+              ExerciseSet(id: 's2', reps: 10, weight: 60.0),
+              ExerciseSet(id: 's3', reps: 10, weight: 60.0),
+              ExerciseSet(id: 's4', reps: 10, weight: 60.0),
+            ],
           ),
         ],
         createdAt: DateTime(2024, 1, 15, 10, 30),
@@ -133,9 +164,6 @@ void main() {
         id: 'el1',
         exerciseId: 'e1',
         exerciseName: 'Bench',
-        targetSets: 3,
-        targetReps: 10,
-        targetWeight: 80.0,
         setLogs: [
           SetLog(
             id: 's1',
@@ -175,9 +203,6 @@ void main() {
         id: 'el1',
         exerciseId: 'e1',
         exerciseName: 'Squat',
-        targetSets: 3,
-        targetReps: 5,
-        targetWeight: 100.0,
         setLogs: [
           SetLog(
             id: 's1',
@@ -255,9 +280,6 @@ void main() {
             id: 'el1',
             exerciseId: 'e1',
             exerciseName: 'Bench',
-            targetSets: 3,
-            targetReps: 10,
-            targetWeight: 80,
             setLogs: [
               SetLog(
                 id: 's1',
@@ -283,9 +305,6 @@ void main() {
             id: 'el2',
             exerciseId: 'e2',
             exerciseName: 'Squat',
-            targetSets: 3,
-            targetReps: 5,
-            targetWeight: 100,
             setLogs: [
               SetLog(
                 id: 's3',

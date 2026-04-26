@@ -29,16 +29,20 @@ void main() {
       Exercise(
         id: 'e1',
         name: 'Bench Press',
-        targetSets: 3,
-        targetReps: 10,
-        targetWeight: 80.0,
+        sets: [
+          ExerciseSet(id: 'set1', reps: 10, weight: 80.0),
+          ExerciseSet(id: 'set2', reps: 10, weight: 80.0),
+          ExerciseSet(id: 'set3', reps: 10, weight: 80.0),
+        ],
       ),
       Exercise(
         id: 'e2',
         name: 'OHP',
-        targetSets: 3,
-        targetReps: 8,
-        targetWeight: 40.0,
+        sets: [
+          ExerciseSet(id: 'set4', reps: 8, weight: 40.0),
+          ExerciseSet(id: 'set5', reps: 8, weight: 40.0),
+          ExerciseSet(id: 'set6', reps: 8, weight: 40.0),
+        ],
       ),
     ],
     createdAt: DateTime(2024, 1, 15),
@@ -118,6 +122,31 @@ void main() {
         const SessionLoading(),
         isA<SessionActive>(),
         isA<SessionCompleted>(),
+      ],
+    );
+
+    blocTest<SessionBloc, SessionState>(
+      'does not emit SessionCompleted if ResetSession interrupts FinishSession',
+      build: () {
+        when(() => mockRepository.create(any())).thenAnswer((_) async {});
+        // Simulate slow complete to allow ResetSession to process first
+        when(
+          () => mockRepository.completeSession(any(), any()),
+        ).thenAnswer((_) => Future.delayed(const Duration(milliseconds: 100)));
+        return SessionBloc(sessionRepository: mockRepository);
+      },
+      act: (bloc) async {
+        bloc.add(StartSession(testProgram));
+        await Future.delayed(const Duration(milliseconds: 50));
+
+        bloc.add(const FinishSession());
+        bloc.add(const ResetSession());
+      },
+      wait: const Duration(milliseconds: 300),
+      expect: () => [
+        const SessionLoading(),
+        isA<SessionActive>(),
+        isA<SessionInitial>(),
       ],
     );
 

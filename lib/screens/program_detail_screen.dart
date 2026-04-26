@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
 import '../theme.dart';
+import '../utils/session_utils.dart';
 
 class ProgramDetailScreen extends StatefulWidget {
   final String programId;
@@ -67,12 +68,15 @@ class _ProgramDetailScreenState extends State<ProgramDetailScreen>
         actions: [
           IconButton(
             icon: const Icon(Icons.edit),
-            onPressed: () => context.push('/program/edit/${widget.programId}'),
+            onPressed: () async {
+              await context.push('/program/edit/${widget.programId}');
+              _loadProgram();
+            },
           ),
           FilledButton(
             onPressed: exercisesEmpty
                 ? null
-                : () => context.push('/session/${widget.programId}'),
+                : () => handleStartSession(context, widget.programId),
             child: const Text('Start'),
           ),
           const SizedBox(width: 8),
@@ -122,30 +126,9 @@ class _ExerciseListTile extends StatelessWidget {
     return ListTile(
       title: Text(exercise.name),
       trailing: Text(
-        '${exercise.targetSets} sets',
+        '${exercise.sets.length} sets',
         style: TextStyle(color: Colors.grey[600], fontSize: 16),
       ),
-    );
-  }
-}
-
-class _StatItem extends StatelessWidget {
-  final String value;
-  final String label;
-
-  const _StatItem({required this.value, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          value,
-          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-        ),
-        Text(label, style: const TextStyle(color: Colors.grey)),
-      ],
     );
   }
 }

@@ -35,9 +35,11 @@ void main() {
         Exercise(
           id: 'e1',
           name: 'Bench Press',
-          targetSets: 3,
-          targetReps: 10,
-          targetWeight: 80.0,
+          sets: [
+            ExerciseSet(id: 'set1', reps: 10, weight: 80.0),
+            ExerciseSet(id: 'set2', reps: 10, weight: 80.0),
+            ExerciseSet(id: 'set3', reps: 10, weight: 80.0),
+          ],
         ),
       ],
       createdAt: DateTime(2024, 1, 15),
@@ -71,7 +73,7 @@ void main() {
 
     test('getAll returns list of programs', () async {
       const json =
-          '[{"id":"e1","name":"Bench","targetSets":3,"targetReps":10,"targetWeight":80.0}]';
+          '[{"id":"e1","name":"Bench","sets":[{"id":"set1","reps":10,"weight":80.0}]}]';
       when(
         () => mockDatabase.query(any(), orderBy: any(named: 'orderBy')),
       ).thenAnswer(

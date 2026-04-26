@@ -234,10 +234,7 @@ class _ExerciseEditorTile extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 8),
         child: ListTile(
           title: Text(exercise.name),
-          subtitle: Text(
-            '${exercise.targetSets} sets × ${exercise.targetReps} reps'
-            '${exercise.targetWeight != null ? ' @ ${exercise.targetWeight} kg' : ''}',
-          ),
+          subtitle: Text('${exercise.sets.length} sets'),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -272,31 +269,63 @@ class _AddExerciseSheet extends StatefulWidget {
 class _AddExerciseSheetState extends State<_AddExerciseSheet> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
-  final _setsController = TextEditingController(text: '3');
-  final _repsController = TextEditingController(text: '10');
-  final _weightController = TextEditingController();
   final _uuid = const Uuid();
+  final List<ExerciseSet> _sets = [
+    const ExerciseSet(id: 'temp_1', reps: 10, weight: null),
+  ];
 
   @override
   void dispose() {
     _nameController.dispose();
-    _setsController.dispose();
-    _repsController.dispose();
-    _weightController.dispose();
     super.dispose();
+  }
+
+  void _addSet() {
+    setState(() {
+      final lastSet = _sets.lastOrNull;
+      _sets.add(
+        ExerciseSet(
+          id: _uuid.v4(),
+          reps: lastSet?.reps ?? 10,
+          weight: lastSet?.weight,
+        ),
+      );
+    });
+  }
+
+  void _removeSet(int index) {
+    if (_sets.length <= 1) return;
+    setState(() {
+      _sets.removeAt(index);
+    });
+  }
+
+  void _updateSet(
+    int index, {
+    int? reps,
+    double? weight,
+    bool clearWeight = false,
+  }) {
+    final s = _sets[index];
+    _sets[index] = ExerciseSet(
+      id: s.id,
+      reps: reps ?? s.reps,
+      weight: clearWeight ? null : (weight ?? s.weight),
+    );
   }
 
   void _addExercise() {
     if (!_formKey.currentState!.validate()) return;
+    if (_sets.isEmpty) return;
 
     final exercise = Exercise(
       id: _uuid.v4(),
       name: _nameController.text.trim(),
-      targetSets: int.parse(_setsController.text),
-      targetReps: int.parse(_repsController.text),
-      targetWeight: _weightController.text.isEmpty
-          ? null
-          : double.parse(_weightController.text),
+      sets: _sets
+          .map(
+            (s) => ExerciseSet(id: _uuid.v4(), reps: s.reps, weight: s.weight),
+          )
+          .toList(),
     );
 
     widget.onAdd(exercise);
@@ -338,61 +367,91 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
                 ),
                 const SizedBox(height: 16),
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _setsController,
-                        decoration: const InputDecoration(labelText: 'Sets'),
-                        keyboardType: TextInputType.number,
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Required';
-                          }
-                          final n = int.tryParse(value);
-                          if (n == null || n < 1 || n > 99) {
-                            return '1-99';
-                          }
-                          return null;
-                        },
-                      ),
+                    Text(
+                      'Sets',
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _repsController,
-                        decoration: const InputDecoration(labelText: 'Reps'),
-                        keyboardType: TextInputType.number,
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Required';
-                          }
-                          final n = int.tryParse(value);
-                          if (n == null || n < 1 || n > 999) {
-                            return '1-999';
-                          }
-                          return null;
-                        },
-                      ),
+                    TextButton.icon(
+                      onPressed: _addSet,
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add Set'),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _weightController,
-                  decoration: const InputDecoration(
-                    labelText: 'Weight (kg)',
-                    hintText: 'Optional',
-                  ),
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) return null;
-                    final n = double.tryParse(value);
-                    if (n == null || n <= 0) {
-                      return 'Must be positive';
-                    }
-                    return null;
+                const SizedBox(height: 8),
+                ListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: _sets.length,
+                  itemBuilder: (context, index) {
+                    final setItem = _sets[index];
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8.0),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 24,
+                            child: Text(
+                              '${index + 1}.',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextFormField(
+                              initialValue: setItem.reps.toString(),
+                              decoration: const InputDecoration(
+                                labelText: 'Reps',
+                              ),
+                              keyboardType: TextInputType.number,
+                              onChanged: (val) =>
+                                  _updateSet(index, reps: int.tryParse(val)),
+                              validator: (val) =>
+                                  (val == null ||
+                                      val.isEmpty ||
+                                      int.tryParse(val) == null)
+                                  ? 'Invalid'
+                                  : null,
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: TextFormField(
+                              initialValue: setItem.weight?.toString() ?? '',
+                              decoration: const InputDecoration(
+                                labelText: 'Weight (kg)',
+                                hintText: 'Opt',
+                              ),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              onChanged: (val) => _updateSet(
+                                index,
+                                weight: double.tryParse(val),
+                                clearWeight: val.isEmpty,
+                              ),
+                              validator: (val) =>
+                                  (val != null &&
+                                      val.isNotEmpty &&
+                                      double.tryParse(val) == null)
+                                  ? 'Invalid'
+                                  : null,
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: _sets.length > 1
+                                ? () => _removeSet(index)
+                                : null,
+                          ),
+                        ],
+                      ),
+                    );
                   },
                 ),
                 const SizedBox(height: 24),
