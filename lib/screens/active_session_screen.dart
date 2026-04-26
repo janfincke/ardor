@@ -7,9 +7,10 @@ import '../repositories/repositories.dart';
 import '../theme.dart';
 
 class ActiveSessionScreen extends StatefulWidget {
-  final String programId;
+  final String? programId;
+  final String? sessionId;
 
-  const ActiveSessionScreen({super.key, required this.programId});
+  const ActiveSessionScreen({super.key, this.programId, this.sessionId});
 
   @override
   State<ActiveSessionScreen> createState() => _ActiveSessionScreenState();
@@ -34,6 +35,34 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
   void dispose() {
     _sessionStarted = false;
     super.dispose();
+  }
+
+  Future<void> _showAbandonDialog() async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Abandon Workout?'),
+        content: const Text(
+          'Are you sure you want to abandon this workout? All progress will be lost.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Abandon'),
+          ),
+        ],
+      ),
+    );
+
+    if (result == true && mounted) {
+      context.read<SessionBloc>().add(const AbortSession());
+      context.pop();
+    }
   }
 
   @override
@@ -89,15 +118,27 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
 
   Future<void> _startSession() async {
     final bloc = context.read<SessionBloc>();
-    final program = await _programRepository.getById(widget.programId);
-    if (program != null && mounted) {
-      bloc.add(StartSession(program));
+    if (widget.sessionId != null) {
+      bloc.add(LoadSession(widget.sessionId!));
+    } else if (widget.programId != null) {
+      final program = await _programRepository.getById(widget.programId!);
+      if (program != null && mounted) {
+        bloc.add(StartSession(program));
+      }
     }
   }
 
   Widget _buildActiveSession(BuildContext context, SessionActive state) {
     return Scaffold(
-      appBar: AppBar(title: Text(state.session.programName)),
+      appBar: AppBar(
+        title: Text(state.session.programName),
+        actions: [
+          TextButton(
+            onPressed: _showAbandonDialog,
+            child: const Text('Abandon'),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           Container(
