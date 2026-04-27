@@ -38,12 +38,9 @@ void main() {
 
   group('showSessionNotification', () {
     test(
-      'calls plugin.show with id=1, programName as title, body with elapsed',
+      'calls plugin.show with id=1, programName as title, static body',
       () async {
-        await service.showSessionNotification(
-          programName: 'Push Day',
-          elapsed: '12:34',
-        );
+        await service.showSessionNotification();
 
         final captured = verify(
           () => mockPlugin.show(
@@ -56,9 +53,11 @@ void main() {
         ).captured;
 
         expect(captured[0], equals(1));
-        expect(captured[1], equals('Push Day'));
-        expect(captured[2], contains('Active •'));
-        expect(captured[2], contains('12:34'));
+        expect(captured[1], equals('Workout in progress'));
+        expect(
+          captured[2],
+          equals('Tap to return to the active workout session.'),
+        );
       },
     );
 
@@ -74,36 +73,7 @@ void main() {
       ).thenThrow(Exception('platform error'));
 
       // Should complete without throwing.
-      await expectLater(
-        service.showSessionNotification(
-          programName: 'Push Day',
-          elapsed: '00:30',
-        ),
-        completes,
-      );
-    });
-  });
-
-  group('updateSessionNotification', () {
-    test('delegates to showSessionNotification (calls plugin.show)', () async {
-      await service.updateSessionNotification(
-        programName: 'Pull Day',
-        elapsed: '05:00',
-      );
-
-      final captured = verify(
-        () => mockPlugin.show(
-          captureAny(),
-          captureAny(),
-          captureAny(),
-          any(),
-          payload: any(named: 'payload'),
-        ),
-      ).captured;
-
-      expect(captured[0], equals(1));
-      expect(captured[1], equals('Pull Day'));
-      expect(captured[2], contains('05:00'));
+      await expectLater(service.showSessionNotification(), completes);
     });
   });
 

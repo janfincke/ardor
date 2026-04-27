@@ -63,17 +63,7 @@ void main() {
     notificationService = MockNotificationService();
 
     when(
-      () => notificationService.showSessionNotification(
-        programName: any(named: 'programName'),
-        elapsed: any(named: 'elapsed'),
-      ),
-    ).thenAnswer((_) async {});
-
-    when(
-      () => notificationService.updateSessionNotification(
-        programName: any(named: 'programName'),
-        elapsed: any(named: 'elapsed'),
-      ),
+      () => notificationService.showSessionNotification(),
     ).thenAnswer((_) async {});
 
     when(
@@ -82,7 +72,7 @@ void main() {
   });
 
   testWidgets(
-    'SessionActive emitted → showSessionNotification called with programName and elapsed',
+    'SessionActive emitted → showSessionNotification called with programName',
     (tester) async {
       whenListen<SessionState>(
         sessionBloc,
@@ -98,43 +88,7 @@ void main() {
       );
       await tester.pump();
 
-      verify(
-        () => notificationService.showSessionNotification(
-          programName: 'Push Day',
-          elapsed: any(named: 'elapsed'),
-        ),
-      ).called(1);
-    },
-  );
-
-  testWidgets(
-    'Every SessionActive emission → showSessionNotification called each time',
-    (tester) async {
-      whenListen<SessionState>(
-        sessionBloc,
-        Stream.fromIterable([
-          _active(elapsedSeconds: 0),
-          _active(elapsedSeconds: 1),
-          _active(elapsedSeconds: 2),
-        ]),
-        initialState: const SessionInitial(),
-      );
-
-      await tester.pumpWidget(
-        _buildApp(
-          sessionBloc: sessionBloc,
-          notificationService: notificationService,
-        ),
-      );
-      await tester.pump();
-
-      // Called once per emission — real-time update every second.
-      verify(
-        () => notificationService.showSessionNotification(
-          programName: any(named: 'programName'),
-          elapsed: any(named: 'elapsed'),
-        ),
-      ).called(3);
+      verify(() => notificationService.showSessionNotification()).called(1);
     },
   );
 

@@ -27,18 +27,7 @@ SessionActive _active(int elapsedSeconds) =>
 
 MockNotificationService _mockNotif() {
   final n = MockNotificationService();
-  when(
-    () => n.showSessionNotification(
-      programName: any(named: 'programName'),
-      elapsed: any(named: 'elapsed'),
-    ),
-  ).thenAnswer((_) async {});
-  when(
-    () => n.updateSessionNotification(
-      programName: any(named: 'programName'),
-      elapsed: any(named: 'elapsed'),
-    ),
-  ).thenAnswer((_) async {});
+  when(() => n.showSessionNotification()).thenAnswer((_) async {});
   when(() => n.dismissSessionNotification()).thenAnswer((_) async {});
   return n;
 }

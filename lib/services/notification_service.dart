@@ -46,10 +46,7 @@ class NotificationService {
         );
   }
 
-  Future<void> showSessionNotification({
-    required String programName,
-    required String elapsed,
-  }) async {
+  Future<void> showSessionNotification() async {
     try {
       const androidDetails = AndroidNotificationDetails(
         _kChannelId,
@@ -73,8 +70,8 @@ class NotificationService {
 
       await _plugin.show(
         _kSessionNotificationId,
-        programName,
-        'Active • $elapsed',
+        'Workout in progress',
+        'Tap to return to the active workout session.',
         details,
         payload: _kNavigatePayload,
       );
@@ -82,11 +79,6 @@ class NotificationService {
       // Silently swallow — notification is best-effort.
     }
   }
-
-  Future<void> updateSessionNotification({
-    required String programName,
-    required String elapsed,
-  }) => showSessionNotification(programName: programName, elapsed: elapsed);
 
   Future<void> dismissSessionNotification() async {
     try {
@@ -100,6 +92,10 @@ class NotificationService {
     if (response.payload != _kNavigatePayload) return;
     final context = rootNavigatorKey.currentContext;
     if (context == null) return;
-    GoRouter.of(context).push('/session');
+    final router = GoRouter.of(context);
+    final location =
+        router.routerDelegate.currentConfiguration.last.matchedLocation;
+    if (location.startsWith('/session')) return;
+    router.push('/session');
   }
 }

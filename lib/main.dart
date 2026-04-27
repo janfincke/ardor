@@ -94,11 +94,10 @@ class _GymTrackerAppState extends State<GymTrackerApp> {
       child: BlocListener<SessionBloc, SessionState>(
         listener: (context, state) {
           if (state is SessionActive) {
-            _sessionNotificationActive = true;
-            _notificationService.showSessionNotification(
-              programName: state.session.programName,
-              elapsed: state.formattedTime,
-            );
+            if (!_sessionNotificationActive) {
+              _sessionNotificationActive = true;
+              _notificationService.showSessionNotification();
+            }
           } else {
             if (_sessionNotificationActive) {
               _sessionNotificationActive = false;
