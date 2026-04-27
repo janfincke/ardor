@@ -54,8 +54,11 @@ Future<void> handleStartSession(BuildContext context, String programId) async {
       context.push('/session');
     } else if (action == 'finish') {
       sessionBloc.add(const FinishSession());
-      // Optionally navigate to summary, but here user wants to start new session.
-      // Since starting a new session pushes /session, we can just do that.
+      await sessionBloc.stream.firstWhere(
+        (s) =>
+            s is SessionCompleted || s is SessionInitial || s is SessionError,
+      );
+      if (!context.mounted) return;
       context.push('/session?programId=$programId');
     } else if (action == 'abandon') {
       sessionBloc.add(const AbortSession());

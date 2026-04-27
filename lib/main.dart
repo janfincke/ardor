@@ -51,13 +51,18 @@ class _GymTrackerAppState extends State<GymTrackerApp> {
   late final ThemeBloc _themeBloc;
   late final NotificationService _notificationService;
   bool _sessionNotificationActive = false;
+  bool _overlayFinishOpen = false;
 
   @override
   void initState() {
     super.initState();
     _router = createRouter();
     _themeBloc = ThemeBloc()..add(const LoadTheme());
-    _notificationService = widget.notificationService ?? NotificationService();
+    assert(
+      widget.notificationService != null,
+      'notificationService is required',
+    );
+    _notificationService = widget.notificationService!;
   }
 
   @override
@@ -160,57 +165,87 @@ class _GymTrackerAppState extends State<GymTrackerApp> {
                                           _router.push('/session');
                                         },
                                         onFinish: () async {
-                                          final captured = liveSession;
-                                          if (!hasUnfinishedSets(captured)) {
-                                            context.read<SessionBloc>().add(
-                                              const FinishSession(),
-                                            );
-                                            _router.push(
-                                              '/session/summary/${captured.session.id}',
-                                            );
-                                            return;
-                                          }
+                                          if (_overlayFinishOpen) return;
+                                          _overlayFinishOpen = true;
+                                          try {
+                                            final captured = liveSession;
+                                            final bloc = context
+                                                .read<SessionBloc>();
+                                            if (!hasUnfinishedSets(captured)) {
+                                              bloc.add(const FinishSession());
+                                              final finalState = await bloc
+                                                  .stream
+                                                  .firstWhere(
+                                                    (s) =>
+                                                        s is SessionCompleted ||
+                                                        s is SessionInitial ||
+                                                        s is SessionError,
+                                                  );
+                                              if (finalState
+                                                      is SessionCompleted &&
+                                                  context.mounted) {
+                                                _router.push(
+                                                  '/session/summary/${finalState.session.id}',
+                                                );
+                                              }
+                                              return;
+                                            }
 
-                                          final dialogContext =
-                                              rootNavigatorKey.currentContext;
-                                          if (dialogContext == null) return;
+                                            final dialogContext =
+                                                rootNavigatorKey.currentContext;
+                                            if (dialogContext == null) return;
 
-                                          final count = unfinishedSetCount(
-                                            captured,
-                                          );
-                                          final shouldFinish = await showDialog<bool>(
-                                            context: dialogContext,
-                                            builder: (context) => AlertDialog(
-                                              title: const Text(
-                                                'Finish Workout?',
-                                              ),
-                                              content: Text(
-                                                'You have $count unfinished set${count == 1 ? '' : 's'}. Finish anyway?',
-                                              ),
-                                              actions: [
-                                                TextButton(
-                                                  onPressed: () => Navigator.of(
-                                                    context,
-                                                  ).pop(false),
-                                                  child: const Text('Cancel'),
-                                                ),
-                                                TextButton(
-                                                  onPressed: () => Navigator.of(
-                                                    context,
-                                                  ).pop(true),
-                                                  child: const Text('Finish'),
-                                                ),
-                                              ],
-                                            ),
-                                          );
-                                          if (shouldFinish == true &&
-                                              context.mounted) {
-                                            context.read<SessionBloc>().add(
-                                              const FinishSession(),
+                                            final count = unfinishedSetCount(
+                                              captured,
                                             );
-                                            _router.push(
-                                              '/session/summary/${captured.session.id}',
+                                            final shouldFinish = await showDialog<bool>(
+                                              context: dialogContext,
+                                              builder: (context) => AlertDialog(
+                                                title: const Text(
+                                                  'Finish Workout?',
+                                                ),
+                                                content: Text(
+                                                  'You have $count unfinished set${count == 1 ? '' : 's'}. Finish anyway?',
+                                                ),
+                                                actions: [
+                                                  TextButton(
+                                                    onPressed: () =>
+                                                        Navigator.of(
+                                                          context,
+                                                        ).pop(false),
+                                                    child: const Text('Cancel'),
+                                                  ),
+                                                  TextButton(
+                                                    onPressed: () =>
+                                                        Navigator.of(
+                                                          context,
+                                                        ).pop(true),
+                                                    child: const Text('Finish'),
+                                                  ),
+                                                ],
+                                              ),
                                             );
+                                            if (shouldFinish == true &&
+                                                context.mounted) {
+                                              bloc.add(const FinishSession());
+                                              final finalState = await bloc
+                                                  .stream
+                                                  .firstWhere(
+                                                    (s) =>
+                                                        s is SessionCompleted ||
+                                                        s is SessionInitial ||
+                                                        s is SessionError,
+                                                  );
+                                              if (finalState
+                                                      is SessionCompleted &&
+                                                  context.mounted) {
+                                                _router.push(
+                                                  '/session/summary/${finalState.session.id}',
+                                                );
+                                              }
+                                            }
+                                          } finally {
+                                            _overlayFinishOpen = false;
                                           }
                                         },
                                         onAbandon: () async {

@@ -20,6 +20,7 @@ class ActiveSessionScreen extends StatefulWidget {
 class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
   final _programRepository = ProgramRepository();
   bool _sessionStarted = false;
+  bool _finishDialogOpen = false;
 
   @override
   void initState() {
@@ -39,34 +40,55 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
   }
 
   Future<void> _showFinishDialog(SessionActive state) async {
-    if (!hasUnfinishedSets(state)) {
-      if (mounted) context.read<SessionBloc>().add(const FinishSession());
-      return;
-    }
+    if (_finishDialogOpen) return;
+    _finishDialogOpen = true;
+    try {
+      final bloc = context.read<SessionBloc>();
+      if (!hasUnfinishedSets(state)) {
+        if (mounted) bloc.add(const FinishSession());
+        final finalState = await bloc.stream.firstWhere(
+          (s) =>
+              s is SessionCompleted || s is SessionInitial || s is SessionError,
+        );
+        if (finalState is SessionCompleted && mounted) {
+          context.go('/session/summary/${finalState.session.id}');
+        }
+        return;
+      }
 
-    final count = unfinishedSetCount(state);
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Finish Workout?'),
-        content: Text(
-          'You have $count unfinished set${count == 1 ? '' : 's'}. Finish anyway?',
+      final count = unfinishedSetCount(state);
+      final result = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Finish Workout?'),
+          content: Text(
+            'You have $count unfinished set${count == 1 ? '' : 's'}. Finish anyway?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Finish'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Finish'),
-          ),
-        ],
-      ),
-    );
+      );
 
-    if (result == true && mounted) {
-      context.read<SessionBloc>().add(const FinishSession());
+      if (result == true && mounted) {
+        bloc.add(const FinishSession());
+        final finalState = await bloc.stream.firstWhere(
+          (s) =>
+              s is SessionCompleted || s is SessionInitial || s is SessionError,
+        );
+        if (finalState is SessionCompleted && mounted) {
+          context.go('/session/summary/${finalState.session.id}');
+        }
+      }
+    } finally {
+      _finishDialogOpen = false;
     }
   }
 
@@ -133,9 +155,6 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
         }
 
         if (state is SessionCompleted) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            context.go('/session/summary/${state.session.id}');
-          });
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );
@@ -151,6 +170,9 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
 
   Future<void> _startSession() async {
     final bloc = context.read<SessionBloc>();
+    if (bloc.state is SessionActive || bloc.state is SessionLoading) {
+      return;
+    }
     if (widget.sessionId != null) {
       bloc.add(LoadSession(widget.sessionId!));
     } else if (widget.programId != null) {
