@@ -44,6 +44,11 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
+# Generated plugin registrants
+**/flutter/generated_plugins.cmake
+**/flutter/generated_plugin_registrant.*
+**/Flutter/GeneratedPluginRegistrant.*
+
 .pi-lens/
 .pi/
 
