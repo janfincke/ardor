@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart' as gr;
 import 'blocs/blocs.dart';
 import 'repositories/repositories.dart';
 import 'router.dart';
+import 'theme.dart';
 import 'services/services.dart';
 import 'utils/session_utils.dart';
 import 'widgets/widgets.dart';
@@ -107,12 +108,6 @@ class _GymTrackerAppState extends State<GymTrackerApp> {
         },
         child: BlocBuilder<ThemeBloc, ThemeState>(
           builder: (context, themeState) {
-            final platformBrightness = MediaQuery.platformBrightnessOf(context);
-            final theme = ThemeBloc.getTheme(
-              themeState.mode,
-              platformBrightness,
-            );
-
             return BlocBuilder<SessionBloc, SessionState>(
               builder: (context, sessionState) {
                 final activeSession = sessionState is SessionActive
@@ -124,7 +119,9 @@ class _GymTrackerAppState extends State<GymTrackerApp> {
                   children: [
                     MaterialApp.router(
                       title: 'Gym Tracker',
-                      theme: theme,
+                      theme: AppTheme.light,
+                      darkTheme: AppTheme.dark,
+                      themeMode: themeState.mode,
                       routerConfig: _router,
                       debugShowCheckedModeBanner: false,
                     ),

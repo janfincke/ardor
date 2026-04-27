@@ -1,7 +1,6 @@
-import 'package:flutter/material.dart' show ThemeData, ThemeMode, Brightness;
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../theme.dart';
 import 'theme_event.dart';
 import 'theme_state.dart';
 
@@ -22,6 +21,8 @@ class ThemeBloc extends Bloc<ThemeEvent, ThemeState> {
       mode = ThemeMode.light;
     } else if (savedMode == 'dark') {
       mode = ThemeMode.dark;
+    } else if (savedMode == 'system') {
+      mode = ThemeMode.system;
     }
 
     emit(ThemeState(mode: mode));
@@ -39,15 +40,5 @@ class ThemeBloc extends Bloc<ThemeEvent, ThemeState> {
     };
     await prefs.setString(_themeKey, modeString);
     emit(ThemeState(mode: event.mode));
-  }
-
-  /// Helper to get ThemeData based on current ThemeMode
-  static ThemeData getTheme(ThemeMode mode, Brightness platformBrightness) {
-    return switch (mode) {
-      ThemeMode.light => AppTheme.light,
-      ThemeMode.dark => AppTheme.dark,
-      ThemeMode.system =>
-        platformBrightness == Brightness.dark ? AppTheme.dark : AppTheme.light,
-    };
   }
 }

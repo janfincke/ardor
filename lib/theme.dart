@@ -1,6 +1,15 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
+  static ThemeData getTheme(ThemeMode mode, Brightness platformBrightness) {
+    return switch (mode) {
+      ThemeMode.light => AppTheme.light,
+      ThemeMode.dark => AppTheme.dark,
+      ThemeMode.system =>
+        platformBrightness == Brightness.dark ? AppTheme.dark : AppTheme.light,
+    };
+  }
+
   // Bottom-anchored UI constants
   static const double bottomSafePadding = 100.0;
   static const double contentHorizontalPadding = 16.0;

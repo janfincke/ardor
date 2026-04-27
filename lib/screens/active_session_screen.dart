@@ -304,8 +304,16 @@ class _ExerciseCardState extends State<_ExerciseCard> {
   @override
   void didUpdateWidget(_ExerciseCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.exerciseLog.setLogs.length !=
-        widget.exerciseLog.setLogs.length) {
+    final countChanged =
+        oldWidget.exerciseLog.setLogs.length !=
+        widget.exerciseLog.setLogs.length;
+    final completedChanged =
+        oldWidget.exerciseLog.setLogs
+            .map((s) => s.completed)
+            .toList()
+            .toString() !=
+        widget.exerciseLog.setLogs.map((s) => s.completed).toList().toString();
+    if (countChanged || completedChanged) {
       _disposeControllers();
       _initControllers();
     }
