@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' show log;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 import '../../models/models.dart';
@@ -83,7 +84,12 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
       emit(SessionActive(session: session, elapsedSeconds: 0));
 
       _startTimer();
-    } catch (e) {
+    } catch (e, stackTrace) {
+      log(
+        'Failed to start session: $e',
+        name: 'SessionBloc',
+        stackTrace: stackTrace,
+      );
       emit(SessionError('Failed to start session: ${e.toString()}'));
     }
   }
@@ -108,7 +114,12 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
         emit(SessionActive(session: session, elapsedSeconds: elapsed));
         _startTimer();
       }
-    } catch (e) {
+    } catch (e, stackTrace) {
+      log(
+        'Failed to load session: $e',
+        name: 'SessionBloc',
+        stackTrace: stackTrace,
+      );
       emit(SessionError('Failed to load session: ${e.toString()}'));
     }
   }
@@ -156,12 +167,16 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
 
       // Persist to database
       await _sessionRepository.saveSetLog(
-        event.exerciseLogId,
+        currentState.session.id,
         exerciseLog,
         event.setLog,
       );
-    } catch (e) {
-      // Silent fail for UI updates
+    } catch (e, stackTrace) {
+      log(
+        'UpdateSetLog failed: $e',
+        name: 'SessionBloc',
+        stackTrace: stackTrace,
+      );
     }
   }
 
@@ -206,12 +221,16 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
 
       // Persist immediately
       await _sessionRepository.saveSetLog(
-        event.exerciseLogId,
+        currentState.session.id,
         exerciseLog,
         completedSet,
       );
-    } catch (e) {
-      // Silent fail
+    } catch (e, stackTrace) {
+      log(
+        'CompleteSet failed: $e',
+        name: 'SessionBloc',
+        stackTrace: stackTrace,
+      );
     }
   }
 
@@ -239,7 +258,12 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
       );
 
       emit(SessionCompleted(completedSession));
-    } catch (e) {
+    } catch (e, stackTrace) {
+      log(
+        'FinishSession failed: $e',
+        name: 'SessionBloc',
+        stackTrace: stackTrace,
+      );
       emit(SessionError('Failed to finish session: ${e.toString()}'));
     }
   }
@@ -255,14 +279,18 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
   ) async {
     _stopTimer();
     final currentState = state;
-    emit(const SessionInitial());
     if (currentState is SessionActive) {
       try {
         await _sessionRepository.delete(currentState.session.id);
-      } catch (_) {
-        // Silent fail — state already reset
+      } catch (e, stackTrace) {
+        log(
+          'AbortSession delete failed: $e',
+          name: 'SessionBloc',
+          stackTrace: stackTrace,
+        );
       }
     }
+    emit(const SessionInitial());
   }
 
   Future<void> _onAddSet(AddSet event, Emitter<SessionState> emit) async {
@@ -307,8 +335,8 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
           targetLog!,
           newSetLog!,
         );
-      } catch (_) {
-        // Silent fail
+      } catch (e, stackTrace) {
+        log('AddSet failed: $e', name: 'SessionBloc', stackTrace: stackTrace);
       }
     }
   }
@@ -318,6 +346,7 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     if (currentState is! SessionActive) return;
 
     String? removedSetLogId;
+    ExerciseLog? updatedExerciseLog;
 
     final updatedExerciseLogs = currentState.session.exerciseLogs.map((log) {
       if (log.id == event.exerciseLogId) {
@@ -334,7 +363,8 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
         for (int i = 0; i < updatedSetLogs.length; i++) {
           updatedSetLogs[i] = updatedSetLogs[i].copyWith(setNumber: i + 1);
         }
-        return log.copyWith(setLogs: updatedSetLogs);
+        updatedExerciseLog = log.copyWith(setLogs: updatedSetLogs);
+        return updatedExerciseLog!;
       }
       return log;
     }).toList();
@@ -350,8 +380,23 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     if (removedSetLogId != null) {
       try {
         await _sessionRepository.deleteSetLog(removedSetLogId!);
-      } catch (_) {
-        // Silent fail
+        // Persist renumbered set_numbers so DB stays in sync
+        final exerciseLog = updatedExerciseLog;
+        if (exerciseLog != null) {
+          for (final setLog in exerciseLog.setLogs) {
+            await _sessionRepository.saveSetLog(
+              currentState.session.id,
+              exerciseLog,
+              setLog,
+            );
+          }
+        }
+      } catch (e, stackTrace) {
+        log(
+          'RemoveSet failed: $e',
+          name: 'SessionBloc',
+          stackTrace: stackTrace,
+        );
       }
     }
   }
@@ -391,12 +436,16 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
       emit(currentState.copyWith(session: updatedSession));
 
       await _sessionRepository.saveSetLog(
-        event.exerciseLogId,
+        currentState.session.id,
         exerciseLog,
         undoSet,
       );
-    } catch (e) {
-      // Silent fail
+    } catch (e, stackTrace) {
+      log(
+        'UndoCompleteSet failed: $e',
+        name: 'SessionBloc',
+        stackTrace: stackTrace,
+      );
     }
   }
 

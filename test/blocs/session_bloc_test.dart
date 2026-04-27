@@ -215,9 +215,12 @@ void main() {
     );
 
     blocTest<SessionBloc, SessionState>(
-      'RemoveSet calls deleteSetLog with the id of the removed set',
+      'RemoveSet calls deleteSetLog and renumbers remaining sets',
       build: () {
         when(() => mockRepository.deleteSetLog(any())).thenAnswer((_) async {});
+        when(
+          () => mockRepository.saveSetLog(any(), any(), any()),
+        ).thenAnswer((_) async {});
         return SessionBloc(sessionRepository: mockRepository);
       },
       seed: () => SessionActive(
@@ -235,6 +238,13 @@ void main() {
       wait: const Duration(milliseconds: 50),
       verify: (_) {
         verify(() => mockRepository.deleteSetLog('sl1')).called(1);
+        final captured = verify(
+          () => mockRepository.saveSetLog(any(), any(), captureAny()),
+        ).captured;
+        final renumberedSets = captured.cast<SetLog>();
+        expect(renumberedSets.length, 1);
+        expect(renumberedSets.first.setNumber, 1);
+        expect(renumberedSets.first.id, 'sl2');
       },
     );
 
@@ -265,6 +275,135 @@ void main() {
       act: (bloc) => bloc.add(const AbortSession()),
       wait: const Duration(milliseconds: 50),
       expect: () => [const SessionInitial()],
+      verify: (_) {
+        verify(() => mockRepository.delete('session1')).called(1);
+      },
+    );
+
+    blocTest<SessionBloc, SessionState>(
+      'CompleteSet calls saveSetLog with sessionId as first arg',
+      build: () {
+        when(
+          () => mockRepository.saveSetLog(any(), any(), any()),
+        ).thenAnswer((_) async {});
+        return SessionBloc(sessionRepository: mockRepository);
+      },
+      seed: () => SessionActive(
+        session: Session(
+          id: 'session1',
+          programId: 'p1',
+          programName: 'Push Day',
+          startedAt: DateTime(2024, 1, 15, 10, 0),
+          exerciseLogs: [testExerciseLogWithSet],
+        ),
+        elapsedSeconds: 0,
+      ),
+      act: (bloc) => bloc.add(
+        const CompleteSet(
+          exerciseLogId: 'el1',
+          setNumber: 1,
+          actualReps: 12,
+          actualWeight: 85.0,
+        ),
+      ),
+      wait: const Duration(milliseconds: 50),
+      verify: (_) {
+        verify(
+          () => mockRepository.saveSetLog('session1', any(), any()),
+        ).called(1);
+      },
+    );
+
+    blocTest<SessionBloc, SessionState>(
+      'UpdateSetLog calls saveSetLog with sessionId as first arg',
+      build: () {
+        when(
+          () => mockRepository.saveSetLog(any(), any(), any()),
+        ).thenAnswer((_) async {});
+        return SessionBloc(sessionRepository: mockRepository);
+      },
+      seed: () => SessionActive(
+        session: Session(
+          id: 'session1',
+          programId: 'p1',
+          programName: 'Push Day',
+          startedAt: DateTime(2024, 1, 15, 10, 0),
+          exerciseLogs: [testExerciseLogWithSet],
+        ),
+        elapsedSeconds: 0,
+      ),
+      act: (bloc) => bloc.add(
+        UpdateSetLog(
+          exerciseLogId: 'el1',
+          setLog: SetLog(
+            id: 'sl1',
+            setNumber: 1,
+            targetReps: 10,
+            actualReps: 11,
+            targetWeight: 80.0,
+            actualWeight: 82.5,
+            completed: false,
+          ),
+        ),
+      ),
+      wait: const Duration(milliseconds: 50),
+      verify: (_) {
+        verify(
+          () => mockRepository.saveSetLog('session1', any(), any()),
+        ).called(1);
+      },
+    );
+
+    blocTest<SessionBloc, SessionState>(
+      'UndoCompleteSet emits updated state and calls saveSetLog with sessionId',
+      build: () {
+        when(
+          () => mockRepository.saveSetLog(any(), any(), any()),
+        ).thenAnswer((_) async {});
+        return SessionBloc(sessionRepository: mockRepository);
+      },
+      seed: () => SessionActive(
+        session: Session(
+          id: 'session1',
+          programId: 'p1',
+          programName: 'Push Day',
+          startedAt: DateTime(2024, 1, 15, 10, 0),
+          exerciseLogs: [
+            ExerciseLog(
+              id: 'el1',
+              exerciseId: 'e1',
+              exerciseName: 'Bench Press',
+              setLogs: [
+                SetLog(
+                  id: 'sl1',
+                  setNumber: 1,
+                  targetReps: 10,
+                  actualReps: 12,
+                  targetWeight: 80.0,
+                  actualWeight: 85.0,
+                  completed: true,
+                ),
+              ],
+            ),
+          ],
+        ),
+        elapsedSeconds: 0,
+      ),
+      act: (bloc) =>
+          bloc.add(const UndoCompleteSet(exerciseLogId: 'el1', setNumber: 1)),
+      wait: const Duration(milliseconds: 50),
+      expect: () => [
+        isA<SessionActive>().having(
+          (s) => s.session.exerciseLogs.first.setLogs.first.completed,
+          'completed',
+          false,
+        ),
+      ],
+      verify: (_) {
+        verify(
+          () => mockRepository.saveSetLog('session1', any(), any()),
+        ).called(1);
+      },
     );
   });
 }
