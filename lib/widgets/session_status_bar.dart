@@ -79,7 +79,7 @@ class SessionStatusBar extends StatelessWidget {
                       child: TextButton(
                         onPressed: onAbandon,
                         style: TextButton.styleFrom(
-                          foregroundColor: Colors.red[700],
+                          foregroundColor: Theme.of(context).colorScheme.error,
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                         ),
                         child: const Text('Abandon'),

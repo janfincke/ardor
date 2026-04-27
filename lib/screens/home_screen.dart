@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../constants/strings.dart';
 import '../blocs/blocs.dart';
 import '../models/models.dart';
 import '../theme.dart';
@@ -13,7 +14,7 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Gym Tracker'),
+        title: const Text(Strings.appName),
         actions: [
           IconButton(
             onPressed: () => context.push('/settings'),
@@ -64,15 +65,17 @@ class HomeScreen extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.fitness_center,
                       size: 64,
-                      color: Colors.grey,
+                      color: AppTheme.brandPrimary,
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'No programs yet',
-                      style: TextStyle(fontSize: 18, color: Colors.grey),
+                    Text(
+                      Strings.noProgramsTitle,
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 24),
@@ -161,7 +164,7 @@ class _ProgramListTile extends StatelessWidget {
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 16),
-        color: Colors.red,
+        color: AppTheme.error,
         child: const Icon(Icons.delete, color: Colors.white),
       ),
       onDismissed: (_) => onDelete(),
@@ -182,7 +185,9 @@ class _ProgramListTile extends StatelessWidget {
             padding: const EdgeInsets.only(top: 8),
             child: Text(
               '${program.exercises.length} exercises · ${program.totalSets} sets',
-              style: TextStyle(color: Colors.grey[600]),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
           trailing: Row(
@@ -193,14 +198,21 @@ class _ProgramListTile extends StatelessWidget {
                 iconSize: 32,
                 icon: Icon(
                   Icons.play_arrow,
-                  color: hasExercises ? Colors.green : Colors.grey,
+                  color: hasExercises
+                      ? AppTheme.success
+                      : Theme.of(
+                          context,
+                        ).colorScheme.onSurface.withValues(alpha: 0.38),
                 ),
                 tooltip: hasExercises ? 'Start Session' : 'Add exercises first',
               ),
               IconButton(
                 onPressed: onEdit,
                 iconSize: 32,
-                icon: const Icon(Icons.settings, color: Colors.grey),
+                icon: Icon(
+                  Icons.settings,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
                 tooltip: 'Edit Program',
               ),
             ],

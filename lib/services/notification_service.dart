@@ -13,7 +13,7 @@ class NotificationService {
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   Future<void> init() async {
-    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidInit = AndroidInitializationSettings('ic_notification');
     const iosInit = DarwinInitializationSettings(
       requestAlertPermission: false,
       requestBadgePermission: false,
@@ -58,6 +58,7 @@ class NotificationService {
         autoCancel: false,
         playSound: false,
         enableVibration: false,
+        icon: 'ic_notification',
       );
       const iosDetails = DarwinNotificationDetails(
         presentSound: false,

@@ -22,6 +22,6 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify app launches with correct title
-    expect(find.text('Gym Tracker'), findsOneWidget);
+    expect(find.text('Ardor'), findsOneWidget);
   });
 }

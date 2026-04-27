@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../blocs/blocs.dart';
+import '../constants/strings.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
 import '../theme.dart';
@@ -60,7 +61,7 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
       final result = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Finish Workout?'),
+          title: const Text(Strings.finishSessionTitle),
           content: Text(
             'You have $count unfinished set${count == 1 ? '' : 's'}. Finish anyway?',
           ),
@@ -96,10 +97,8 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Abandon Workout?'),
-        content: const Text(
-          'Are you sure you want to abandon this workout? All progress will be lost.',
-        ),
+        title: const Text(Strings.abandonSessionTitle),
+        content: const Text(Strings.abandonSessionBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -107,7 +106,9 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
             child: const Text('Abandon'),
           ),
         ],
@@ -369,7 +370,9 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                 ),
                 Text(
                   '$completedCount / $totalCount sets',
-                  style: TextStyle(color: Colors.grey[600]),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -484,7 +487,7 @@ class _SetRow extends StatelessWidget {
           const Spacer(),
           if (setLog.completed)
             IconButton(
-              icon: const Icon(Icons.undo, color: Colors.orange),
+              icon: Icon(Icons.undo, color: AppTheme.brandAccent),
               onPressed: onUndo,
               tooltip: 'Undo',
             )
@@ -494,7 +497,7 @@ class _SetRow extends StatelessWidget {
             IconButton(
               icon: const Icon(Icons.delete_outline, size: 20),
               onPressed: onRemove,
-              color: Colors.red[400],
+              color: Theme.of(context).colorScheme.error,
             )
           else
             const SizedBox(width: 48),

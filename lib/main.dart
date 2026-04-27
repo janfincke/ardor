@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart' as gr;
+import 'constants/strings.dart';
 import 'blocs/blocs.dart';
 import 'repositories/repositories.dart';
 import 'router.dart';
@@ -118,7 +119,7 @@ class _GymTrackerAppState extends State<GymTrackerApp> {
                   alignment: Alignment.topLeft,
                   children: [
                     MaterialApp.router(
-                      title: 'Gym Tracker',
+                      title: Strings.appName,
                       theme: AppTheme.light,
                       darkTheme: AppTheme.dark,
                       themeMode: themeState.mode,
@@ -198,7 +199,7 @@ class _GymTrackerAppState extends State<GymTrackerApp> {
                                               context: dialogContext,
                                               builder: (context) => AlertDialog(
                                                 title: const Text(
-                                                  'Finish Workout?',
+                                                  Strings.finishSessionTitle,
                                                 ),
                                                 content: Text(
                                                   'You have $count unfinished set${count == 1 ? '' : 's'}. Finish anyway?',
@@ -254,10 +255,10 @@ class _GymTrackerAppState extends State<GymTrackerApp> {
                                                 context: dialogContext,
                                                 builder: (context) => AlertDialog(
                                                   title: const Text(
-                                                    'Abandon Workout?',
+                                                    Strings.abandonSessionTitle,
                                                   ),
                                                   content: const Text(
-                                                    'Your progress will be lost.',
+                                                    Strings.abandonSessionBody,
                                                   ),
                                                   actions: [
                                                     TextButton(
@@ -277,7 +278,11 @@ class _GymTrackerAppState extends State<GymTrackerApp> {
                                                       style:
                                                           TextButton.styleFrom(
                                                             foregroundColor:
-                                                                Colors.red,
+                                                                Theme.of(
+                                                                      context,
+                                                                    )
+                                                                    .colorScheme
+                                                                    .error,
                                                           ),
                                                       child: const Text(
                                                         'Abandon',
