@@ -26,7 +26,7 @@ class SessionRepository {
       programId: sessionMap['program_id'] as String,
       programName: sessionMap['program_name'] as String,
       startedAt: DateTime.fromMillisecondsSinceEpoch(
-        sessionMap['started_at'] as int,
+        (sessionMap['started_at'] as int?) ?? 0,
       ),
       completedAt: sessionMap['completed_at'] != null
           ? DateTime.fromMillisecondsSinceEpoch(
@@ -51,7 +51,7 @@ class SessionRepository {
           programId: sessionMap['program_id'] as String,
           programName: sessionMap['program_name'] as String,
           startedAt: DateTime.fromMillisecondsSinceEpoch(
-            sessionMap['started_at'] as int,
+            (sessionMap['started_at'] as int?) ?? 0,
           ),
           completedAt: sessionMap['completed_at'] != null
               ? DateTime.fromMillisecondsSinceEpoch(
@@ -84,7 +84,7 @@ class SessionRepository {
           programId: sessionMap['program_id'] as String,
           programName: sessionMap['program_name'] as String,
           startedAt: DateTime.fromMillisecondsSinceEpoch(
-            sessionMap['started_at'] as int,
+            (sessionMap['started_at'] as int?) ?? 0,
           ),
           completedAt: DateTime.fromMillisecondsSinceEpoch(
             sessionMap['completed_at'] as int,
@@ -100,16 +100,17 @@ class SessionRepository {
   Future<Session?> getInProgressSession({Duration? maxAge}) async {
     final db = await _dbHelper.database;
 
-    // Delete stale incomplete sessions older than 2 hours
-    const staleThreshold = Duration(hours: 2);
-    final staleCutoff = DateTime.now()
-        .subtract(staleThreshold)
-        .millisecondsSinceEpoch;
-    await db.delete(
-      'sessions',
-      where: 'completed_at IS NULL AND started_at < ?',
-      whereArgs: [staleCutoff],
-    );
+    // Delete stale incomplete sessions older than maxAge
+    if (maxAge != null) {
+      final staleCutoff = DateTime.now()
+          .subtract(maxAge)
+          .millisecondsSinceEpoch;
+      await db.delete(
+        'sessions',
+        where: 'completed_at IS NULL AND started_at < ?',
+        whereArgs: [staleCutoff],
+      );
+    }
 
     String whereClause = 'completed_at IS NULL';
     List<dynamic> whereArgs = [];
@@ -124,6 +125,7 @@ class SessionRepository {
       'sessions',
       where: whereClause,
       whereArgs: whereArgs,
+      orderBy: 'started_at DESC',
       limit: 1,
     );
     if (maps.isEmpty) return null;
@@ -201,6 +203,21 @@ class SessionRepository {
 
     if (existingLog.isEmpty) {
       await _insertExerciseLog(db, sessionId, exerciseLog);
+    } else {
+      // Update target values on existing exercise_log
+      final firstSet = exerciseLog.setLogs.isNotEmpty
+          ? exerciseLog.setLogs.first
+          : null;
+      await db.update(
+        'exercise_logs',
+        {
+          'target_sets': exerciseLog.setLogs.length,
+          'target_reps': firstSet?.targetReps ?? 0,
+          'target_weight': firstSet?.targetWeight ?? 0.0,
+        },
+        where: 'id = ?',
+        whereArgs: [exerciseLog.id],
+      );
     }
 
     // Update or insert set log
