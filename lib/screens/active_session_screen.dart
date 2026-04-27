@@ -22,6 +22,7 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
   final _programRepository = ProgramRepository();
   bool _sessionStarted = false;
   bool _finishDialogOpen = false;
+  bool _abandonDialogOpen = false;
 
   @override
   void initState() {
@@ -94,30 +95,36 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
   }
 
   Future<void> _showAbandonDialog() async {
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text(Strings.abandonSessionTitle),
-        content: const Text(Strings.abandonSessionBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
+    if (_abandonDialogOpen) return;
+    _abandonDialogOpen = true;
+    try {
+      final result = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text(Strings.abandonSessionTitle),
+          content: const Text(Strings.abandonSessionBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
             ),
-            child: const Text('Abandon'),
-          ),
-        ],
-      ),
-    );
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error,
+              ),
+              child: const Text('Abandon'),
+            ),
+          ],
+        ),
+      );
 
-    if (result == true && mounted) {
-      context.read<SessionBloc>().add(const AbortSession());
-      context.pop();
+      if (result == true && mounted) {
+        context.read<SessionBloc>().add(const AbortSession());
+        context.pop();
+      }
+    } finally {
+      _abandonDialogOpen = false;
     }
   }
 

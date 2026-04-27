@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -8,6 +9,7 @@ import 'package:ardor/blocs/blocs.dart';
 import 'package:ardor/main.dart';
 import 'package:ardor/models/models.dart';
 import 'package:ardor/services/services.dart';
+import 'package:ardor/widgets/widgets.dart';
 
 class MockSessionBloc extends MockBloc<SessionEvent, SessionState>
     implements SessionBloc {}
@@ -88,5 +90,41 @@ void main() {
     expect(find.text('00:00'), findsNothing);
 
     await controller.close();
+  });
+
+  testWidgets('overlay Abandon button does not open duplicate dialogs', (
+    tester,
+  ) async {
+    whenListen<SessionState>(
+      sessionBloc,
+      const Stream.empty(),
+      initialState: _active(0),
+    );
+
+    await tester.pumpWidget(
+      GymTrackerApp(
+        sessionBloc: sessionBloc,
+        notificationService: _mockNotif(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final overlayAbandon = find.descendant(
+      of: find.byType(SessionStatusBar),
+      matching: find.text('Abandon'),
+    );
+
+    // Tap Abandon to open the dialog
+    await tester.tap(overlayAbandon);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsOneWidget);
+
+    // Tap Abandon again while dialog is still open
+    await tester.tap(overlayAbandon);
+    await tester.pumpAndSettle();
+
+    // Should still be only one dialog
+    expect(find.byType(AlertDialog), findsOneWidget);
   });
 }

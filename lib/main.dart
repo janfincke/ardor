@@ -54,6 +54,7 @@ class _GymTrackerAppState extends State<GymTrackerApp> {
   late final NotificationService _notificationService;
   bool _sessionNotificationActive = false;
   bool _overlayFinishOpen = false;
+  bool _overlayAbandonOpen = false;
 
   @override
   void initState() {
@@ -246,57 +247,65 @@ class _GymTrackerAppState extends State<GymTrackerApp> {
                                           }
                                         },
                                         onAbandon: () async {
-                                          final dialogContext =
-                                              rootNavigatorKey.currentContext;
-                                          if (dialogContext == null) return;
+                                          if (_overlayAbandonOpen) return;
+                                          _overlayAbandonOpen = true;
+                                          try {
+                                            final dialogContext =
+                                                rootNavigatorKey.currentContext;
+                                            if (dialogContext == null) return;
 
-                                          final shouldAbandon =
-                                              await showDialog<bool>(
-                                                context: dialogContext,
-                                                builder: (context) => AlertDialog(
-                                                  title: const Text(
-                                                    Strings.abandonSessionTitle,
-                                                  ),
-                                                  content: const Text(
-                                                    Strings.abandonSessionBody,
-                                                  ),
-                                                  actions: [
-                                                    TextButton(
-                                                      onPressed: () =>
-                                                          Navigator.of(
-                                                            context,
-                                                          ).pop(false),
-                                                      child: const Text(
-                                                        'Go Back',
-                                                      ),
+                                            final shouldAbandon =
+                                                await showDialog<bool>(
+                                                  context: dialogContext,
+                                                  builder: (context) => AlertDialog(
+                                                    title: const Text(
+                                                      Strings
+                                                          .abandonSessionTitle,
                                                     ),
-                                                    TextButton(
-                                                      onPressed: () =>
-                                                          Navigator.of(
-                                                            context,
-                                                          ).pop(true),
-                                                      style:
-                                                          TextButton.styleFrom(
-                                                            foregroundColor:
-                                                                Theme.of(
-                                                                      context,
-                                                                    )
-                                                                    .colorScheme
-                                                                    .error,
-                                                          ),
-                                                      child: const Text(
-                                                        'Abandon',
-                                                      ),
+                                                    content: const Text(
+                                                      Strings
+                                                          .abandonSessionBody,
                                                     ),
-                                                  ],
-                                                ),
+                                                    actions: [
+                                                      TextButton(
+                                                        onPressed: () =>
+                                                            Navigator.of(
+                                                              context,
+                                                            ).pop(false),
+                                                        child: const Text(
+                                                          'Go Back',
+                                                        ),
+                                                      ),
+                                                      TextButton(
+                                                        onPressed: () =>
+                                                            Navigator.of(
+                                                              context,
+                                                            ).pop(true),
+                                                        style:
+                                                            TextButton.styleFrom(
+                                                              foregroundColor:
+                                                                  Theme.of(
+                                                                        context,
+                                                                      )
+                                                                      .colorScheme
+                                                                      .error,
+                                                            ),
+                                                        child: const Text(
+                                                          'Abandon',
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                );
+                                            if (shouldAbandon == true &&
+                                                context.mounted) {
+                                              context.read<SessionBloc>().add(
+                                                const AbortSession(),
                                               );
-                                          if (shouldAbandon == true &&
-                                              context.mounted) {
-                                            context.read<SessionBloc>().add(
-                                              const AbortSession(),
-                                            );
-                                            _router.go('/');
+                                              _router.go('/');
+                                            }
+                                          } finally {
+                                            _overlayAbandonOpen = false;
                                           }
                                         },
                                       );
