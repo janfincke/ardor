@@ -210,7 +210,7 @@ class _ProgramListTile extends StatelessWidget {
                 onPressed: onEdit,
                 iconSize: 32,
                 icon: Icon(
-                  Icons.settings,
+                  Icons.edit,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
                 tooltip: 'Edit Program',
