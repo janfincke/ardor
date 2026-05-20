@@ -1,20 +1,32 @@
-import 'dart:async';
 import 'dart:developer' show log;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 import '../../models/models.dart';
 import '../../repositories/repositories.dart';
+import 'flutter_timer.dart';
+import 'session_engine.dart';
 import 'session_event.dart';
+import 'session_factory.dart';
 import 'session_state.dart';
+import 'timer_port.dart';
 
 class SessionBloc extends Bloc<SessionEvent, SessionState> {
   final SessionRepository _sessionRepository;
+  final SessionEngine _sessionEngine;
+  final SessionFactory _sessionFactory;
+  final TimerPort _timerPort;
   final Uuid _uuid = const Uuid();
-  Timer? _timer;
 
-  SessionBloc({SessionRepository? sessionRepository})
-    : _sessionRepository = sessionRepository ?? SessionRepository(),
-      super(const SessionInitial()) {
+  SessionBloc({
+    SessionRepository? sessionRepository,
+    SessionEngine? sessionEngine,
+    SessionFactory? sessionFactory,
+    TimerPort? timerPort,
+  }) : _sessionRepository = sessionRepository ?? SessionRepository(),
+       _sessionEngine = sessionEngine ?? const SessionEngine(),
+       _sessionFactory = sessionFactory ?? const SessionFactory(),
+       _timerPort = timerPort ?? FlutterTimer(),
+       super(const SessionInitial()) {
     on<StartSession>(_onStartSession);
     on<LoadSession>(_onLoadSession);
     on<TickTimer>(_onTickTimer);
@@ -28,18 +40,6 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     on<UndoCompleteSet>(_onUndoCompleteSet);
   }
 
-  void _startTimer() {
-    _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      add(const TickTimer());
-    });
-  }
-
-  void _stopTimer() {
-    _timer?.cancel();
-    _timer = null;
-  }
-
   Future<void> _onStartSession(
     StartSession event,
     Emitter<SessionState> emit,
@@ -48,42 +48,17 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
 
     try {
       final sessionId = _uuid.v4();
-      final exerciseLogs = event.program.exercises.map((exercise) {
-        final exerciseLogId = _uuid.v4();
-        int setNumber = 1;
-        final setLogs = exercise.sets.map((set) {
-          return SetLog(
-            id: _uuid.v4(),
-            setNumber: setNumber++,
-            targetReps: set.reps,
-            actualReps: set.reps,
-            targetWeight: set.weight ?? 0,
-            actualWeight: set.weight ?? 0,
-            completed: false,
-          );
-        }).toList();
-
-        return ExerciseLog(
-          id: exerciseLogId,
-          exerciseId: exercise.id,
-          exerciseName: exercise.name,
-          setLogs: setLogs,
-        );
-      }).toList();
-
-      final session = Session(
-        id: sessionId,
-        programId: event.program.id,
-        programName: event.program.name,
-        startedAt: DateTime.now(),
-        exerciseLogs: exerciseLogs,
+      final session = _sessionFactory.createFromProgram(
+        program: event.program,
+        sessionId: sessionId,
+        generateId: () => _uuid.v4(),
       );
 
       await _sessionRepository.create(session);
 
       emit(SessionActive(session: session, elapsedSeconds: 0));
 
-      _startTimer();
+      _timerPort.start(() => add(const TickTimer()));
     } catch (e, stackTrace) {
       log(
         'Failed to start session: $e',
@@ -112,7 +87,7 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
       } else {
         final elapsed = DateTime.now().difference(session.startedAt).inSeconds;
         emit(SessionActive(session: session, elapsedSeconds: elapsed));
-        _startTimer();
+        _timerPort.start(() => add(const TickTimer()));
       }
     } catch (e, stackTrace) {
       log(
@@ -141,31 +116,19 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     final currentState = state;
     if (currentState is! SessionActive) return;
 
+    final updatedSession = _sessionEngine.updateSetLog(
+      currentState.session,
+      event.exerciseLogId,
+      event.setLog,
+    );
+
+    final exerciseLog = updatedSession.exerciseLogs.firstWhere(
+      (l) => l.id == event.exerciseLogId,
+    );
+
+    emit(currentState.copyWith(session: updatedSession));
+
     try {
-      final updatedExerciseLogs = currentState.session.exerciseLogs.map((log) {
-        if (log.id == event.exerciseLogId) {
-          final updatedSetLogs = log.setLogs.map((setLog) {
-            if (setLog.setNumber == event.setLog.setNumber) {
-              return event.setLog;
-            }
-            return setLog;
-          }).toList();
-          return log.copyWith(setLogs: updatedSetLogs);
-        }
-        return log;
-      }).toList();
-
-      final updatedSession = currentState.session.copyWith(
-        exerciseLogs: updatedExerciseLogs,
-      );
-
-      final exerciseLog = updatedExerciseLogs.firstWhere(
-        (l) => l.id == event.exerciseLogId,
-      );
-
-      emit(currentState.copyWith(session: updatedSession));
-
-      // Persist to database
       await _sessionRepository.saveSetLog(
         currentState.session.id,
         exerciseLog,
@@ -177,6 +140,7 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
         name: 'SessionBloc',
         stackTrace: stackTrace,
       );
+      emit(SessionError('Failed to update set: ${e.toString()}'));
     }
   }
 
@@ -187,39 +151,24 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     final currentState = state;
     if (currentState is! SessionActive) return;
 
+    final updatedSession = _sessionEngine.completeSet(
+      currentState.session,
+      event.exerciseLogId,
+      event.setNumber,
+      actualReps: event.actualReps,
+      actualWeight: event.actualWeight,
+    );
+
+    final exerciseLog = updatedSession.exerciseLogs.firstWhere(
+      (l) => l.id == event.exerciseLogId,
+    );
+    final completedSet = exerciseLog.setLogs.firstWhere(
+      (s) => s.setNumber == event.setNumber,
+    );
+
+    emit(currentState.copyWith(session: updatedSession));
+
     try {
-      final updatedExerciseLogs = currentState.session.exerciseLogs.map((log) {
-        if (log.id == event.exerciseLogId) {
-          final updatedSetLogs = log.setLogs.map((setLog) {
-            if (setLog.setNumber == event.setNumber) {
-              return setLog.copyWith(
-                actualReps: event.actualReps,
-                actualWeight: event.actualWeight,
-                completed: true,
-              );
-            }
-            return setLog;
-          }).toList();
-          return log.copyWith(setLogs: updatedSetLogs);
-        }
-        return log;
-      }).toList();
-
-      final updatedSession = currentState.session.copyWith(
-        exerciseLogs: updatedExerciseLogs,
-      );
-
-      // Find the completed set log
-      final exerciseLog = updatedExerciseLogs.firstWhere(
-        (l) => l.id == event.exerciseLogId,
-      );
-      final completedSet = exerciseLog.setLogs.firstWhere(
-        (s) => s.setNumber == event.setNumber,
-      );
-
-      emit(currentState.copyWith(session: updatedSession));
-
-      // Persist immediately
       await _sessionRepository.saveSetLog(
         currentState.session.id,
         exerciseLog,
@@ -231,6 +180,7 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
         name: 'SessionBloc',
         stackTrace: stackTrace,
       );
+      emit(SessionError('Failed to complete set: ${e.toString()}'));
     }
   }
 
@@ -241,7 +191,7 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     final currentState = state;
     if (currentState is! SessionActive) return;
 
-    _stopTimer();
+    _timerPort.stop();
 
     try {
       final completedAt = DateTime.now();
@@ -250,7 +200,6 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
         completedAt,
       );
 
-      // Prevent emitting SessionCompleted if state changed (e.g. ResetSession called)
       if (state is! SessionActive) return;
 
       final completedSession = currentState.session.copyWith(
@@ -269,7 +218,7 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
   }
 
   void _onResetSession(ResetSession event, Emitter<SessionState> emit) {
-    _stopTimer();
+    _timerPort.stop();
     emit(const SessionInitial());
   }
 
@@ -277,7 +226,7 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     AbortSession event,
     Emitter<SessionState> emit,
   ) async {
-    _stopTimer();
+    _timerPort.stop();
     final currentState = state;
     if (currentState is SessionActive) {
       try {
@@ -297,47 +246,43 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     final currentState = state;
     if (currentState is! SessionActive) return;
 
-    ExerciseLog? targetLog;
-    SetLog? newSetLog;
-
-    final updatedExerciseLogs = currentState.session.exerciseLogs.map((log) {
-      if (log.id == event.exerciseLogId) {
-        final newSetNumber = log.setLogs.length + 1;
-        final lastSet = log.setLogs.isNotEmpty ? log.setLogs.last : null;
-        newSetLog = SetLog(
-          id: _uuid.v4(),
-          setNumber: newSetNumber,
-          targetReps: lastSet?.targetReps ?? 10,
-          actualReps: lastSet?.actualReps ?? 10,
-          targetWeight: lastSet?.targetWeight ?? 0.0,
-          actualWeight: lastSet?.actualWeight ?? 0.0,
-          completed: false,
-        );
-        final updatedLog = log.copyWith(setLogs: [...log.setLogs, newSetLog!]);
-        targetLog = updatedLog;
-        return updatedLog;
-      }
-      return log;
-    }).toList();
-
-    emit(
-      currentState.copyWith(
-        session: currentState.session.copyWith(
-          exerciseLogs: updatedExerciseLogs,
-        ),
-      ),
+    final targetLog = currentState.session.exerciseLogs.firstWhere(
+      (l) => l.id == event.exerciseLogId,
+    );
+    final lastSet = targetLog.setLogs.isNotEmpty
+        ? targetLog.setLogs.last
+        : null;
+    final newSetLog = SetLog(
+      id: _uuid.v4(),
+      setNumber: targetLog.setLogs.length + 1,
+      targetReps: lastSet?.targetReps ?? 10,
+      actualReps: lastSet?.actualReps ?? 10,
+      targetWeight: lastSet?.targetWeight ?? 0.0,
+      actualWeight: lastSet?.actualWeight ?? 0.0,
+      completed: false,
     );
 
-    if (targetLog != null && newSetLog != null) {
-      try {
-        await _sessionRepository.saveSetLog(
-          currentState.session.id,
-          targetLog!,
-          newSetLog!,
-        );
-      } catch (e, stackTrace) {
-        log('AddSet failed: $e', name: 'SessionBloc', stackTrace: stackTrace);
-      }
+    final updatedSession = _sessionEngine.addSet(
+      currentState.session,
+      event.exerciseLogId,
+      newSetLog,
+    );
+
+    final updatedExerciseLog = updatedSession.exerciseLogs.firstWhere(
+      (l) => l.id == event.exerciseLogId,
+    );
+
+    emit(currentState.copyWith(session: updatedSession));
+
+    try {
+      await _sessionRepository.saveSetLog(
+        currentState.session.id,
+        updatedExerciseLog,
+        newSetLog,
+      );
+    } catch (e, stackTrace) {
+      log('AddSet failed: $e', name: 'SessionBloc', stackTrace: stackTrace);
+      emit(SessionError('Failed to add set: ${e.toString()}'));
     }
   }
 
@@ -345,59 +290,38 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     final currentState = state;
     if (currentState is! SessionActive) return;
 
-    String? removedSetLogId;
-    ExerciseLog? updatedExerciseLog;
-
-    final updatedExerciseLogs = currentState.session.exerciseLogs.map((log) {
-      if (log.id == event.exerciseLogId) {
-        if (log.setLogs.length <= 1) return log; // Keep at least 1 set
-        final removed = log.setLogs.firstWhere(
-          (s) => s.setNumber == event.setNumber,
-          orElse: () => log.setLogs.last,
-        );
-        removedSetLogId = removed.id;
-        final updatedSetLogs = log.setLogs
-            .where((s) => s.setNumber != event.setNumber)
-            .toList();
-        // Renumber sets
-        for (int i = 0; i < updatedSetLogs.length; i++) {
-          updatedSetLogs[i] = updatedSetLogs[i].copyWith(setNumber: i + 1);
-        }
-        updatedExerciseLog = log.copyWith(setLogs: updatedSetLogs);
-        return updatedExerciseLog!;
-      }
-      return log;
-    }).toList();
-
-    emit(
-      currentState.copyWith(
-        session: currentState.session.copyWith(
-          exerciseLogs: updatedExerciseLogs,
-        ),
-      ),
+    final targetLog = currentState.session.exerciseLogs.firstWhere(
+      (l) => l.id == event.exerciseLogId,
+    );
+    final removedSet = targetLog.setLogs.firstWhere(
+      (s) => s.setNumber == event.setNumber,
+      orElse: () => targetLog.setLogs.last,
     );
 
-    if (removedSetLogId != null) {
-      try {
-        await _sessionRepository.deleteSetLog(removedSetLogId!);
-        // Persist renumbered set_numbers so DB stays in sync
-        final exerciseLog = updatedExerciseLog;
-        if (exerciseLog != null) {
-          for (final setLog in exerciseLog.setLogs) {
-            await _sessionRepository.saveSetLog(
-              currentState.session.id,
-              exerciseLog,
-              setLog,
-            );
-          }
-        }
-      } catch (e, stackTrace) {
-        log(
-          'RemoveSet failed: $e',
-          name: 'SessionBloc',
-          stackTrace: stackTrace,
+    final updatedSession = _sessionEngine.removeSet(
+      currentState.session,
+      event.exerciseLogId,
+      event.setNumber,
+    );
+
+    final updatedExerciseLog = updatedSession.exerciseLogs.firstWhere(
+      (l) => l.id == event.exerciseLogId,
+    );
+
+    emit(currentState.copyWith(session: updatedSession));
+
+    try {
+      await _sessionRepository.deleteSetLog(removedSet.id);
+      for (final setLog in updatedExerciseLog.setLogs) {
+        await _sessionRepository.saveSetLog(
+          currentState.session.id,
+          updatedExerciseLog,
+          setLog,
         );
       }
+    } catch (e, stackTrace) {
+      log('RemoveSet failed: $e', name: 'SessionBloc', stackTrace: stackTrace);
+      emit(SessionError('Failed to remove set: ${e.toString()}'));
     }
   }
 
@@ -408,33 +332,22 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     final currentState = state;
     if (currentState is! SessionActive) return;
 
+    final updatedSession = _sessionEngine.undoCompleteSet(
+      currentState.session,
+      event.exerciseLogId,
+      event.setNumber,
+    );
+
+    final exerciseLog = updatedSession.exerciseLogs.firstWhere(
+      (l) => l.id == event.exerciseLogId,
+    );
+    final undoSet = exerciseLog.setLogs.firstWhere(
+      (s) => s.setNumber == event.setNumber,
+    );
+
+    emit(currentState.copyWith(session: updatedSession));
+
     try {
-      final updatedExerciseLogs = currentState.session.exerciseLogs.map((log) {
-        if (log.id == event.exerciseLogId) {
-          final updatedSetLogs = log.setLogs.map((setLog) {
-            if (setLog.setNumber == event.setNumber) {
-              return setLog.copyWith(completed: false);
-            }
-            return setLog;
-          }).toList();
-          return log.copyWith(setLogs: updatedSetLogs);
-        }
-        return log;
-      }).toList();
-
-      final updatedSession = currentState.session.copyWith(
-        exerciseLogs: updatedExerciseLogs,
-      );
-
-      final exerciseLog = updatedExerciseLogs.firstWhere(
-        (l) => l.id == event.exerciseLogId,
-      );
-      final undoSet = exerciseLog.setLogs.firstWhere(
-        (s) => s.setNumber == event.setNumber,
-      );
-
-      emit(currentState.copyWith(session: updatedSession));
-
       await _sessionRepository.saveSetLog(
         currentState.session.id,
         exerciseLog,
@@ -446,12 +359,13 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
         name: 'SessionBloc',
         stackTrace: stackTrace,
       );
+      emit(SessionError('Failed to undo set completion: ${e.toString()}'));
     }
   }
 
   @override
   Future<void> close() {
-    _stopTimer();
+    _timerPort.stop();
     return super.close();
   }
 }

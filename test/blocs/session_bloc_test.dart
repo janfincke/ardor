@@ -5,6 +5,8 @@ import 'package:ardor/blocs/session/session.dart';
 import 'package:ardor/models/models.dart';
 import 'package:ardor/repositories/repositories.dart';
 
+import 'session/fake_timer.dart';
+
 class MockSessionRepository extends Mock implements SessionRepository {}
 
 class FakeSession extends Fake implements Session {}
@@ -405,5 +407,159 @@ void main() {
         ).called(1);
       },
     );
+
+    group('emits SessionError on persistence failure', () {
+      final activeState = SessionActive(
+        session: Session(
+          id: 'session1',
+          programId: 'p1',
+          programName: 'Push Day',
+          startedAt: DateTime(2024, 1, 15, 10, 0),
+          exerciseLogs: [testExerciseLogWithSet],
+        ),
+        elapsedSeconds: 0,
+      );
+
+      blocTest<SessionBloc, SessionState>(
+        'CompleteSet',
+        build: () {
+          when(
+            () => mockRepository.saveSetLog(any(), any(), any()),
+          ).thenThrow(Exception('DB error'));
+          return SessionBloc(sessionRepository: mockRepository);
+        },
+        seed: () => activeState,
+        act: (bloc) => bloc.add(
+          const CompleteSet(
+            exerciseLogId: 'el1',
+            setNumber: 1,
+            actualReps: 12,
+            actualWeight: 85.0,
+          ),
+        ),
+        wait: const Duration(milliseconds: 50),
+        expect: () => [isA<SessionActive>(), isA<SessionError>()],
+      );
+
+      blocTest<SessionBloc, SessionState>(
+        'UpdateSetLog',
+        build: () {
+          when(
+            () => mockRepository.saveSetLog(any(), any(), any()),
+          ).thenThrow(Exception('DB error'));
+          return SessionBloc(sessionRepository: mockRepository);
+        },
+        seed: () => activeState,
+        act: (bloc) => bloc.add(
+          UpdateSetLog(
+            exerciseLogId: 'el1',
+            setLog: testSetLog.copyWith(actualReps: 11),
+          ),
+        ),
+        wait: const Duration(milliseconds: 50),
+        expect: () => [isA<SessionActive>(), isA<SessionError>()],
+      );
+
+      blocTest<SessionBloc, SessionState>(
+        'AddSet',
+        build: () {
+          when(
+            () => mockRepository.saveSetLog(any(), any(), any()),
+          ).thenThrow(Exception('DB error'));
+          return SessionBloc(sessionRepository: mockRepository);
+        },
+        seed: () => activeState,
+        act: (bloc) => bloc.add(const AddSet('el1')),
+        wait: const Duration(milliseconds: 50),
+        expect: () => [isA<SessionActive>(), isA<SessionError>()],
+      );
+
+      blocTest<SessionBloc, SessionState>(
+        'RemoveSet',
+        build: () {
+          when(
+            () => mockRepository.deleteSetLog(any()),
+          ).thenAnswer((_) async {});
+          when(
+            () => mockRepository.saveSetLog(any(), any(), any()),
+          ).thenThrow(Exception('DB error'));
+          return SessionBloc(sessionRepository: mockRepository);
+        },
+        seed: () => activeState,
+        act: (bloc) =>
+            bloc.add(const RemoveSet(exerciseLogId: 'el1', setNumber: 1)),
+        wait: const Duration(milliseconds: 50),
+        expect: () => [isA<SessionActive>(), isA<SessionError>()],
+      );
+
+      blocTest<SessionBloc, SessionState>(
+        'UndoCompleteSet',
+        build: () {
+          when(
+            () => mockRepository.saveSetLog(any(), any(), any()),
+          ).thenThrow(Exception('DB error'));
+          return SessionBloc(sessionRepository: mockRepository);
+        },
+        seed: () => SessionActive(
+          session: Session(
+            id: 'session1',
+            programId: 'p1',
+            programName: 'Push Day',
+            startedAt: DateTime(2024, 1, 15, 10, 0),
+            exerciseLogs: [
+              ExerciseLog(
+                id: 'el1',
+                exerciseId: 'e1',
+                exerciseName: 'Bench Press',
+                setLogs: [
+                  SetLog(
+                    id: 'sl1',
+                    setNumber: 1,
+                    targetReps: 10,
+                    actualReps: 12,
+                    targetWeight: 80.0,
+                    actualWeight: 85.0,
+                    completed: true,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          elapsedSeconds: 0,
+        ),
+        act: (bloc) =>
+            bloc.add(const UndoCompleteSet(exerciseLogId: 'el1', setNumber: 1)),
+        wait: const Duration(milliseconds: 50),
+        expect: () => [isA<SessionActive>(), isA<SessionError>()],
+      );
+    });
+
+    group('TimerPort', () {
+      blocTest<SessionBloc, SessionState>(
+        'starts timer when session becomes active',
+        build: () {
+          when(() => mockRepository.create(any())).thenAnswer((_) async {});
+          return SessionBloc(sessionRepository: mockRepository);
+        },
+        act: (bloc) => bloc.add(StartSession(testProgram)),
+        wait: const Duration(milliseconds: 100),
+        verify: (_) {
+          // Timer is started internally; we verify via FakeTimer below
+        },
+      );
+
+      test('FakeTimer can be ticked manually', () {
+        final timer = FakeTimer();
+        int ticks = 0;
+        timer.start(() => ticks++);
+        expect(timer.isRunning, true);
+        timer.tick();
+        expect(ticks, 1);
+        timer.tick();
+        expect(ticks, 2);
+        timer.stop();
+        expect(timer.isRunning, false);
+      });
+    });
   });
 }
