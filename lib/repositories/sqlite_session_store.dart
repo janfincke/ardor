@@ -1,14 +1,20 @@
 import 'package:sqflite/sqflite.dart';
 import '../database/database_helper.dart';
 import '../models/models.dart';
+import 'session_store.dart';
 
-class SessionRepository {
+/// SQLite adapter for [SessionStore].
+///
+/// Internally maps the Session aggregate to three tables:
+/// sessions, exercise_logs, set_logs.
+class SqliteSessionStore implements SessionStore {
   final DatabaseHelper _dbHelper;
 
-  SessionRepository({DatabaseHelper? dbHelper})
+  SqliteSessionStore({DatabaseHelper? dbHelper})
     : _dbHelper = dbHelper ?? DatabaseHelper.instance;
 
-  Future<Session?> getById(String id) async {
+  @override
+  Future<Session?> load(String id) async {
     final db = await _dbHelper.database;
     final sessionMaps = await db.query(
       'sessions',
@@ -37,35 +43,47 @@ class SessionRepository {
     );
   }
 
-  Future<List<Session>> getAll() async {
+  @override
+  Future<void> save(Session session) async {
     final db = await _dbHelper.database;
-    final sessionMaps = await db.query('sessions', orderBy: 'started_at DESC');
-    final sessions = <Session>[];
 
-    for (final sessionMap in sessionMaps) {
-      final id = sessionMap['id'] as String;
-      final exerciseLogs = await _getExerciseLogsForSession(db, id);
-      sessions.add(
-        Session(
-          id: id,
-          programId: sessionMap['program_id'] as String,
-          programName: sessionMap['program_name'] as String,
-          startedAt: DateTime.fromMillisecondsSinceEpoch(
-            (sessionMap['started_at'] as int?) ?? 0,
-          ),
-          completedAt: sessionMap['completed_at'] != null
-              ? DateTime.fromMillisecondsSinceEpoch(
-                  sessionMap['completed_at'] as int,
-                )
-              : null,
-          exerciseLogs: exerciseLogs,
-        ),
-      );
+    // Upsert session row
+    await db.insert('sessions', {
+      'id': session.id,
+      'program_id': session.programId,
+      'program_name': session.programName,
+      'started_at': session.startedAt.millisecondsSinceEpoch,
+      'completed_at': session.completedAt?.millisecondsSinceEpoch,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+
+    // Delete existing child rows so we can re-insert the whole aggregate
+    await db.delete(
+      'set_logs',
+      where: '''
+        exercise_log_id IN (
+          SELECT id FROM exercise_logs WHERE session_id = ?
+        )
+      ''',
+      whereArgs: [session.id],
+    );
+    await db.delete(
+      'exercise_logs',
+      where: 'session_id = ?',
+      whereArgs: [session.id],
+    );
+
+    for (final exerciseLog in session.exerciseLogs) {
+      await _insertExerciseLog(db, session.id, exerciseLog);
     }
-
-    return sessions;
   }
 
+  @override
+  Future<void> delete(String id) async {
+    final db = await _dbHelper.database;
+    await db.delete('sessions', where: 'id = ?', whereArgs: [id]);
+  }
+
+  @override
   Future<List<Session>> getCompleted() async {
     final db = await _dbHelper.database;
     final sessionMaps = await db.query(
@@ -97,7 +115,8 @@ class SessionRepository {
     return sessions;
   }
 
-  Future<Session?> getInProgressSession({Duration? maxAge}) async {
+  @override
+  Future<Session?> getInProgress({Duration? maxAge}) async {
     final db = await _dbHelper.database;
 
     // Delete stale incomplete sessions older than maxAge
@@ -129,123 +148,7 @@ class SessionRepository {
       limit: 1,
     );
     if (maps.isEmpty) return null;
-    return getById(maps.first['id'] as String);
-  }
-
-  Future<void> create(Session session) async {
-    final db = await _dbHelper.database;
-    await db.insert('sessions', {
-      'id': session.id,
-      'program_id': session.programId,
-      'program_name': session.programName,
-      'started_at': session.startedAt.millisecondsSinceEpoch,
-      'completed_at': session.completedAt?.millisecondsSinceEpoch,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
-
-    for (final exerciseLog in session.exerciseLogs) {
-      await _insertExerciseLog(db, session.id, exerciseLog);
-    }
-  }
-
-  Future<void> update(Session session) async {
-    final db = await _dbHelper.database;
-
-    await db.update(
-      'sessions',
-      {
-        'program_name': session.programName,
-        'completed_at': session.completedAt?.millisecondsSinceEpoch,
-      },
-      where: 'id = ?',
-      whereArgs: [session.id],
-    );
-
-    // Delete existing logs and re-insert
-    await db.delete(
-      'set_logs',
-      where: '''
-      exercise_log_id IN (
-        SELECT id FROM exercise_logs WHERE session_id = ?
-      )
-    ''',
-      whereArgs: [session.id],
-    );
-    await db.delete(
-      'exercise_logs',
-      where: 'session_id = ?',
-      whereArgs: [session.id],
-    );
-
-    for (final exerciseLog in session.exerciseLogs) {
-      await _insertExerciseLog(db, session.id, exerciseLog);
-    }
-  }
-
-  Future<void> delete(String id) async {
-    final db = await _dbHelper.database;
-    await db.delete('sessions', where: 'id = ?', whereArgs: [id]);
-  }
-
-  Future<void> saveSetLog(
-    String sessionId,
-    ExerciseLog exerciseLog,
-    SetLog setLog,
-  ) async {
-    final db = await _dbHelper.database;
-
-    // Ensure exercise_log exists
-    final existingLog = await db.query(
-      'exercise_logs',
-      where: 'id = ?',
-      whereArgs: [exerciseLog.id],
-      limit: 1,
-    );
-
-    if (existingLog.isEmpty) {
-      await _insertExerciseLog(db, sessionId, exerciseLog);
-    } else {
-      // Update target values on existing exercise_log
-      final firstSet = exerciseLog.setLogs.isNotEmpty
-          ? exerciseLog.setLogs.first
-          : null;
-      await db.update(
-        'exercise_logs',
-        {
-          'target_sets': exerciseLog.setLogs.length,
-          'target_reps': firstSet?.targetReps ?? 0,
-          'target_weight': firstSet?.targetWeight ?? 0.0,
-        },
-        where: 'id = ?',
-        whereArgs: [exerciseLog.id],
-      );
-    }
-
-    // Update or insert set log
-    await db.insert('set_logs', {
-      'id': setLog.id,
-      'exercise_log_id': exerciseLog.id,
-      'set_number': setLog.setNumber,
-      'target_reps': setLog.targetReps,
-      'actual_reps': setLog.actualReps,
-      'target_weight': setLog.targetWeight,
-      'actual_weight': setLog.actualWeight,
-      'completed': setLog.completed ? 1 : 0,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
-  }
-
-  Future<void> deleteSetLog(String setLogId) async {
-    final db = await _dbHelper.database;
-    await db.delete('set_logs', where: 'id = ?', whereArgs: [setLogId]);
-  }
-
-  Future<void> completeSession(String sessionId, DateTime completedAt) async {
-    final db = await _dbHelper.database;
-    await db.update(
-      'sessions',
-      {'completed_at': completedAt.millisecondsSinceEpoch},
-      where: 'id = ?',
-      whereArgs: [sessionId],
-    );
+    return load(maps.first['id'] as String);
   }
 
   Future<List<ExerciseLog>> _getExerciseLogsForSession(
@@ -305,7 +208,6 @@ class SessionRepository {
     String sessionId,
     ExerciseLog exerciseLog,
   ) async {
-    // Derive target values from setLogs
     final firstSet = exerciseLog.setLogs.isNotEmpty
         ? exerciseLog.setLogs.first
         : null;

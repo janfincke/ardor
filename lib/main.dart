@@ -16,7 +16,7 @@ void main() async {
   await notificationService.init();
   String? inProgressSessionId;
   try {
-    final session = await SessionRepository().getInProgressSession(
+    final session = await SqliteSessionStore().getInProgress(
       maxAge: const Duration(hours: 24),
     );
     inProgressSessionId = session?.id;

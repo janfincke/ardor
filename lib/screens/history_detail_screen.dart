@@ -38,8 +38,8 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
     });
 
     try {
-      final repo = SessionRepository();
-      final session = await repo.getById(widget.sessionId);
+      final store = SqliteSessionStore();
+      final session = await store.load(widget.sessionId);
       setState(() {
         _session = session;
         _loading = false;
@@ -75,8 +75,8 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
     );
 
     if (confirmed == true && mounted) {
-      final repo = SessionRepository();
-      await repo.delete(widget.sessionId);
+      final store = SqliteSessionStore();
+      await store.delete(widget.sessionId);
       widget.historyBloc?.add(const RefreshHistory());
       if (mounted) {
         ScaffoldMessenger.of(

@@ -7,7 +7,7 @@ import 'package:ardor/repositories/repositories.dart';
 
 import 'session/fake_timer.dart';
 
-class MockSessionRepository extends Mock implements SessionRepository {}
+class MockSessionStore extends Mock implements SessionStore {}
 
 class FakeSession extends Fake implements Session {}
 
@@ -16,7 +16,7 @@ class FakeExerciseLog extends Fake implements ExerciseLog {}
 class FakeSetLog extends Fake implements SetLog {}
 
 void main() {
-  late MockSessionRepository mockRepository;
+  late MockSessionStore mockStore;
 
   setUpAll(() {
     registerFallbackValue(FakeSession());
@@ -55,7 +55,7 @@ void main() {
   });
 
   setUp(() {
-    mockRepository = MockSessionRepository();
+    mockStore = MockSessionStore();
   });
 
   final testSetLog = SetLog(
@@ -113,8 +113,8 @@ void main() {
     blocTest<SessionBloc, SessionState>(
       'emits [SessionLoading, SessionActive] when StartSession succeeds',
       build: () {
-        when(() => mockRepository.create(any())).thenAnswer((_) async {});
-        return SessionBloc(sessionRepository: mockRepository);
+        when(() => mockStore.save(any())).thenAnswer((_) async {});
+        return SessionBloc(sessionStore: mockStore);
       },
       act: (bloc) => bloc.add(StartSession(testProgram)),
       wait: const Duration(milliseconds: 100),
@@ -132,9 +132,9 @@ void main() {
       'emits SessionError when StartSession fails',
       build: () {
         when(
-          () => mockRepository.create(any()),
+          () => mockStore.save(any()),
         ).thenThrow(Exception('DB error'));
-        return SessionBloc(sessionRepository: mockRepository);
+        return SessionBloc(sessionStore: mockStore);
       },
       act: (bloc) => bloc.add(StartSession(testProgram)),
       expect: () => [const SessionLoading(), isA<SessionError>()],
@@ -143,11 +143,8 @@ void main() {
     blocTest<SessionBloc, SessionState>(
       'emits SessionCompleted when FinishSession succeeds',
       build: () {
-        when(() => mockRepository.create(any())).thenAnswer((_) async {});
-        when(
-          () => mockRepository.completeSession(any(), any()),
-        ).thenAnswer((_) async {});
-        return SessionBloc(sessionRepository: mockRepository);
+        when(() => mockStore.save(any())).thenAnswer((_) async {});
+        return SessionBloc(sessionStore: mockStore);
       },
       act: (bloc) async {
         bloc.add(StartSession(testProgram));
@@ -165,12 +162,18 @@ void main() {
     blocTest<SessionBloc, SessionState>(
       'does not emit SessionCompleted if ResetSession interrupts FinishSession',
       build: () {
-        when(() => mockRepository.create(any())).thenAnswer((_) async {});
-        // Simulate slow complete to allow ResetSession to process first
+        when(() => mockStore.save(any())).thenAnswer((_) async {});
+        // Simulate slow save to allow ResetSession to process first
         when(
-          () => mockRepository.completeSession(any(), any()),
-        ).thenAnswer((_) => Future.delayed(const Duration(milliseconds: 100)));
-        return SessionBloc(sessionRepository: mockRepository);
+          () => mockStore.save(any()),
+        ).thenAnswer((invocation) {
+          final session = invocation.positionalArguments.first as Session;
+          if (session.isCompleted) {
+            return Future.delayed(const Duration(milliseconds: 100));
+          }
+          return Future.value();
+        });
+        return SessionBloc(sessionStore: mockStore);
       },
       act: (bloc) async {
         bloc.add(StartSession(testProgram));
@@ -188,12 +191,10 @@ void main() {
     );
 
     blocTest<SessionBloc, SessionState>(
-      'AddSet calls saveSetLog with correct exerciseLogId and new set',
+      'AddSet saves session with new set appended',
       build: () {
-        when(
-          () => mockRepository.saveSetLog(any(), any(), any()),
-        ).thenAnswer((_) async {});
-        return SessionBloc(sessionRepository: mockRepository);
+        when(() => mockStore.save(any())).thenAnswer((_) async {});
+        return SessionBloc(sessionStore: mockStore);
       },
       seed: () => SessionActive(
         session: Session(
@@ -208,22 +209,19 @@ void main() {
       act: (bloc) => bloc.add(const AddSet('el1')),
       wait: const Duration(milliseconds: 50),
       verify: (_) {
-        final captured = verify(
-          () => mockRepository.saveSetLog(any(), any(), captureAny()),
-        ).captured;
-        final newSet = captured.last as SetLog;
-        expect(newSet.setNumber, 3);
+        final captured = verify(() => mockStore.save(captureAny())).captured;
+        final savedSession = captured.last as Session;
+        final sets = savedSession.exerciseLogs.first.setLogs;
+        expect(sets.length, 3);
+        expect(sets.last.setNumber, 3);
       },
     );
 
     blocTest<SessionBloc, SessionState>(
-      'RemoveSet calls deleteSetLog and renumbers remaining sets',
+      'RemoveSet saves session with set removed and renumbered',
       build: () {
-        when(() => mockRepository.deleteSetLog(any())).thenAnswer((_) async {});
-        when(
-          () => mockRepository.saveSetLog(any(), any(), any()),
-        ).thenAnswer((_) async {});
-        return SessionBloc(sessionRepository: mockRepository);
+        when(() => mockStore.save(any())).thenAnswer((_) async {});
+        return SessionBloc(sessionStore: mockStore);
       },
       seed: () => SessionActive(
         session: Session(
@@ -239,56 +237,52 @@ void main() {
           bloc.add(const RemoveSet(exerciseLogId: 'el1', setNumber: 1)),
       wait: const Duration(milliseconds: 50),
       verify: (_) {
-        verify(() => mockRepository.deleteSetLog('sl1')).called(1);
-        final captured = verify(
-          () => mockRepository.saveSetLog(any(), any(), captureAny()),
-        ).captured;
-        final renumberedSets = captured.cast<SetLog>();
-        expect(renumberedSets.length, 1);
-        expect(renumberedSets.first.setNumber, 1);
-        expect(renumberedSets.first.id, 'sl2');
+        final captured = verify(() => mockStore.save(captureAny())).captured;
+        final savedSession = captured.last as Session;
+        final sets = savedSession.exerciseLogs.first.setLogs;
+        expect(sets.length, 1);
+        expect(sets.first.setNumber, 1);
+        expect(sets.first.id, 'sl2');
       },
     );
 
     blocTest<SessionBloc, SessionState>(
-      'AbortSession calls repository.delete with sessionId when SessionActive',
+      'AbortSession calls store.delete with sessionId when SessionActive',
       build: () {
-        when(() => mockRepository.delete(any())).thenAnswer((_) async {});
-        return SessionBloc(sessionRepository: mockRepository);
+        when(() => mockStore.delete(any())).thenAnswer((_) async {});
+        return SessionBloc(sessionStore: mockStore);
       },
       seed: () => SessionActive(session: testSession, elapsedSeconds: 0),
       act: (bloc) => bloc.add(const AbortSession()),
       wait: const Duration(milliseconds: 50),
       expect: () => [const SessionInitial()],
       verify: (_) {
-        verify(() => mockRepository.delete('session1')).called(1);
+        verify(() => mockStore.delete('session1')).called(1);
       },
     );
 
     blocTest<SessionBloc, SessionState>(
-      'AbortSession emits SessionInitial even when repository.delete throws',
+      'AbortSession emits SessionInitial even when store.delete throws',
       build: () {
         when(
-          () => mockRepository.delete(any()),
+          () => mockStore.delete(any()),
         ).thenThrow(Exception('DB error'));
-        return SessionBloc(sessionRepository: mockRepository);
+        return SessionBloc(sessionStore: mockStore);
       },
       seed: () => SessionActive(session: testSession, elapsedSeconds: 0),
       act: (bloc) => bloc.add(const AbortSession()),
       wait: const Duration(milliseconds: 50),
       expect: () => [const SessionInitial()],
       verify: (_) {
-        verify(() => mockRepository.delete('session1')).called(1);
+        verify(() => mockStore.delete('session1')).called(1);
       },
     );
 
     blocTest<SessionBloc, SessionState>(
-      'CompleteSet calls saveSetLog with sessionId as first arg',
+      'CompleteSet saves session with completed set',
       build: () {
-        when(
-          () => mockRepository.saveSetLog(any(), any(), any()),
-        ).thenAnswer((_) async {});
-        return SessionBloc(sessionRepository: mockRepository);
+        when(() => mockStore.save(any())).thenAnswer((_) async {});
+        return SessionBloc(sessionStore: mockStore);
       },
       seed: () => SessionActive(
         session: Session(
@@ -310,19 +304,20 @@ void main() {
       ),
       wait: const Duration(milliseconds: 50),
       verify: (_) {
-        verify(
-          () => mockRepository.saveSetLog('session1', any(), any()),
-        ).called(1);
+        final captured = verify(() => mockStore.save(captureAny())).captured;
+        final savedSession = captured.last as Session;
+        final setLog = savedSession.exerciseLogs.first.setLogs.first;
+        expect(setLog.completed, true);
+        expect(setLog.actualReps, 12);
+        expect(setLog.actualWeight, 85.0);
       },
     );
 
     blocTest<SessionBloc, SessionState>(
-      'UpdateSetLog calls saveSetLog with sessionId as first arg',
+      'UpdateSetLog saves session with updated set',
       build: () {
-        when(
-          () => mockRepository.saveSetLog(any(), any(), any()),
-        ).thenAnswer((_) async {});
-        return SessionBloc(sessionRepository: mockRepository);
+        when(() => mockStore.save(any())).thenAnswer((_) async {});
+        return SessionBloc(sessionStore: mockStore);
       },
       seed: () => SessionActive(
         session: Session(
@@ -350,19 +345,19 @@ void main() {
       ),
       wait: const Duration(milliseconds: 50),
       verify: (_) {
-        verify(
-          () => mockRepository.saveSetLog('session1', any(), any()),
-        ).called(1);
+        final captured = verify(() => mockStore.save(captureAny())).captured;
+        final savedSession = captured.last as Session;
+        final setLog = savedSession.exerciseLogs.first.setLogs.first;
+        expect(setLog.actualReps, 11);
+        expect(setLog.actualWeight, 82.5);
       },
     );
 
     blocTest<SessionBloc, SessionState>(
-      'UndoCompleteSet emits updated state and calls saveSetLog with sessionId',
+      'UndoCompleteSet emits updated state and saves session',
       build: () {
-        when(
-          () => mockRepository.saveSetLog(any(), any(), any()),
-        ).thenAnswer((_) async {});
-        return SessionBloc(sessionRepository: mockRepository);
+        when(() => mockStore.save(any())).thenAnswer((_) async {});
+        return SessionBloc(sessionStore: mockStore);
       },
       seed: () => SessionActive(
         session: Session(
@@ -402,9 +397,7 @@ void main() {
         ),
       ],
       verify: (_) {
-        verify(
-          () => mockRepository.saveSetLog('session1', any(), any()),
-        ).called(1);
+        verify(() => mockStore.save(any())).called(1);
       },
     );
 
@@ -424,9 +417,9 @@ void main() {
         'CompleteSet',
         build: () {
           when(
-            () => mockRepository.saveSetLog(any(), any(), any()),
+            () => mockStore.save(any()),
           ).thenThrow(Exception('DB error'));
-          return SessionBloc(sessionRepository: mockRepository);
+          return SessionBloc(sessionStore: mockStore);
         },
         seed: () => activeState,
         act: (bloc) => bloc.add(
@@ -445,9 +438,9 @@ void main() {
         'UpdateSetLog',
         build: () {
           when(
-            () => mockRepository.saveSetLog(any(), any(), any()),
+            () => mockStore.save(any()),
           ).thenThrow(Exception('DB error'));
-          return SessionBloc(sessionRepository: mockRepository);
+          return SessionBloc(sessionStore: mockStore);
         },
         seed: () => activeState,
         act: (bloc) => bloc.add(
@@ -464,9 +457,9 @@ void main() {
         'AddSet',
         build: () {
           when(
-            () => mockRepository.saveSetLog(any(), any(), any()),
+            () => mockStore.save(any()),
           ).thenThrow(Exception('DB error'));
-          return SessionBloc(sessionRepository: mockRepository);
+          return SessionBloc(sessionStore: mockStore);
         },
         seed: () => activeState,
         act: (bloc) => bloc.add(const AddSet('el1')),
@@ -478,12 +471,9 @@ void main() {
         'RemoveSet',
         build: () {
           when(
-            () => mockRepository.deleteSetLog(any()),
-          ).thenAnswer((_) async {});
-          when(
-            () => mockRepository.saveSetLog(any(), any(), any()),
+            () => mockStore.save(any()),
           ).thenThrow(Exception('DB error'));
-          return SessionBloc(sessionRepository: mockRepository);
+          return SessionBloc(sessionStore: mockStore);
         },
         seed: () => activeState,
         act: (bloc) =>
@@ -496,9 +486,9 @@ void main() {
         'UndoCompleteSet',
         build: () {
           when(
-            () => mockRepository.saveSetLog(any(), any(), any()),
+            () => mockStore.save(any()),
           ).thenThrow(Exception('DB error'));
-          return SessionBloc(sessionRepository: mockRepository);
+          return SessionBloc(sessionStore: mockStore);
         },
         seed: () => SessionActive(
           session: Session(
@@ -538,8 +528,8 @@ void main() {
       blocTest<SessionBloc, SessionState>(
         'starts timer when session becomes active',
         build: () {
-          when(() => mockRepository.create(any())).thenAnswer((_) async {});
-          return SessionBloc(sessionRepository: mockRepository);
+          when(() => mockStore.save(any())).thenAnswer((_) async {});
+          return SessionBloc(sessionStore: mockStore);
         },
         act: (bloc) => bloc.add(StartSession(testProgram)),
         wait: const Duration(milliseconds: 100),

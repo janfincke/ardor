@@ -12,7 +12,7 @@ class MockDatabase extends Mock implements Database {}
 void main() {
   late MockDatabase mockDatabase;
   late ProgramRepository programRepository;
-  late SessionRepository sessionRepository;
+  late SqliteSessionStore sessionStore;
 
   setUpAll(() {
     registerFallbackValue(<String, dynamic>{});
@@ -24,7 +24,7 @@ void main() {
     when(() => mockHelper.database).thenAnswer((_) async => mockDatabase);
 
     programRepository = ProgramRepository(dbHelper: mockHelper);
-    sessionRepository = SessionRepository(dbHelper: mockHelper);
+    sessionStore = SqliteSessionStore(dbHelper: mockHelper);
   });
 
   group('ProgramRepository', () {
@@ -128,7 +128,7 @@ void main() {
     });
   });
 
-  group('SessionRepository', () {
+  group('SqliteSessionStore', () {
     final testSession = Session(
       id: 's1',
       programId: 'p1',
@@ -137,7 +137,7 @@ void main() {
       exerciseLogs: const [],
     );
 
-    test('create inserts session correctly', () async {
+    test('save inserts session correctly', () async {
       when(
         () => mockDatabase.insert(
           any(),
@@ -146,7 +146,15 @@ void main() {
         ),
       ).thenAnswer((_) async => 1);
 
-      await sessionRepository.create(testSession);
+      when(
+        () => mockDatabase.delete(
+          any(),
+          where: any(named: 'where'),
+          whereArgs: any(named: 'whereArgs'),
+        ),
+      ).thenAnswer((_) async => 0);
+
+      await sessionStore.save(testSession);
 
       verify(
         () => mockDatabase.insert(
@@ -163,72 +171,7 @@ void main() {
       ).called(1);
     });
 
-    test('completeSession updates completedAt', () async {
-      when(
-        () => mockDatabase.update(
-          any(),
-          any(),
-          where: any(named: 'where'),
-          whereArgs: any(named: 'whereArgs'),
-        ),
-      ).thenAnswer((_) async => 1);
-
-      final completedAt = DateTime(2024, 1, 15, 11, 0);
-      await sessionRepository.completeSession('s1', completedAt);
-
-      verify(
-        () => mockDatabase.update(
-          'sessions',
-          {'completed_at': completedAt.millisecondsSinceEpoch},
-          where: 'id = ?',
-          whereArgs: ['s1'],
-        ),
-      ).called(1);
-    });
-
-    test('deleteSetLog executes correct SQL', () async {
-      when(
-        () => mockDatabase.delete(
-          any(),
-          where: any(named: 'where'),
-          whereArgs: any(named: 'whereArgs'),
-        ),
-      ).thenAnswer((_) async => 1);
-
-      await sessionRepository.deleteSetLog('sl1');
-
-      verify(
-        () => mockDatabase.delete(
-          'set_logs',
-          where: 'id = ?',
-          whereArgs: ['sl1'],
-        ),
-      ).called(1);
-    });
-
-    test('saveSetLog updates exercise_log targets when row exists', () async {
-      when(
-        () => mockDatabase.query(
-          any(),
-          where: any(named: 'where'),
-          whereArgs: any(named: 'whereArgs'),
-          limit: any(named: 'limit'),
-        ),
-      ).thenAnswer(
-        (_) async => [
-          {'id': 'el1'},
-        ],
-      );
-
-      when(
-        () => mockDatabase.update(
-          any(),
-          any(),
-          where: any(named: 'where'),
-          whereArgs: any(named: 'whereArgs'),
-        ),
-      ).thenAnswer((_) async => 1);
-
+    test('save deletes existing child rows before inserting', () async {
       when(
         () => mockDatabase.insert(
           any(),
@@ -237,49 +180,33 @@ void main() {
         ),
       ).thenAnswer((_) async => 1);
 
-      final exerciseLog = ExerciseLog(
-        id: 'el1',
-        exerciseId: 'e1',
-        exerciseName: 'Bench Press',
-        setLogs: [
-          SetLog(
-            id: 'sl1',
-            setNumber: 1,
-            targetReps: 12,
-            actualReps: 12,
-            targetWeight: 85.0,
-            actualWeight: 85.0,
-            completed: true,
-          ),
-          SetLog(
-            id: 'sl2',
-            setNumber: 2,
-            targetReps: 12,
-            actualReps: 10,
-            targetWeight: 85.0,
-            actualWeight: 85.0,
-            completed: false,
-          ),
-        ],
-      );
+      when(
+        () => mockDatabase.delete(
+          any(),
+          where: any(named: 'where'),
+          whereArgs: any(named: 'whereArgs'),
+        ),
+      ).thenAnswer((_) async => 0);
 
-      await sessionRepository.saveSetLog(
-        's1',
-        exerciseLog,
-        exerciseLog.setLogs.first,
-      );
+      await sessionStore.save(testSession);
 
       verify(
-        () => mockDatabase.update(
+        () => mockDatabase.delete(
+          'set_logs',
+          where: any(named: 'where'),
+          whereArgs: any(named: 'whereArgs'),
+        ),
+      ).called(1);
+      verify(
+        () => mockDatabase.delete(
           'exercise_logs',
-          {'target_sets': 2, 'target_reps': 12, 'target_weight': 85.0},
-          where: 'id = ?',
-          whereArgs: ['el1'],
+          where: 'session_id = ?',
+          whereArgs: ['s1'],
         ),
       ).called(1);
     });
 
-    test('getInProgressSession deletes stale with maxAge threshold', () async {
+    test('getInProgress deletes stale with maxAge threshold', () async {
       when(
         () => mockDatabase.delete(
           any(),
@@ -298,7 +225,7 @@ void main() {
         ),
       ).thenAnswer((_) async => []);
 
-      await sessionRepository.getInProgressSession(
+      await sessionStore.getInProgress(
         maxAge: const Duration(hours: 24),
       );
 
@@ -311,7 +238,7 @@ void main() {
       ).called(1);
     });
 
-    test('getInProgressSession orders by started_at DESC', () async {
+    test('getInProgress orders by started_at DESC', () async {
       when(
         () => mockDatabase.delete(
           any(),
@@ -330,7 +257,7 @@ void main() {
         ),
       ).thenAnswer((_) async => []);
 
-      await sessionRepository.getInProgressSession(
+      await sessionStore.getInProgress(
         maxAge: const Duration(hours: 24),
       );
 
@@ -345,12 +272,17 @@ void main() {
       ).called(1);
     });
 
-    test('getAll returns empty list when no sessions', () async {
+    test('getCompleted returns empty list when no sessions', () async {
       when(
-        () => mockDatabase.query(any(), orderBy: any(named: 'orderBy')),
+        () => mockDatabase.query(
+          any(),
+          where: any(named: 'where'),
+          whereArgs: any(named: 'whereArgs'),
+          orderBy: any(named: 'orderBy'),
+        ),
       ).thenAnswer((_) async => []);
 
-      final sessions = await sessionRepository.getAll();
+      final sessions = await sessionStore.getCompleted();
 
       expect(sessions, isEmpty);
     });

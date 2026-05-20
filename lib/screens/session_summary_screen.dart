@@ -16,7 +16,7 @@ class SessionSummaryScreen extends StatefulWidget {
 }
 
 class _SessionSummaryScreenState extends State<SessionSummaryScreen> {
-  final _sessionRepository = SessionRepository();
+  final _sessionStore = SqliteSessionStore();
   Session? _session;
   bool _isLoading = true;
 
@@ -28,7 +28,7 @@ class _SessionSummaryScreenState extends State<SessionSummaryScreen> {
   }
 
   Future<void> _loadSession() async {
-    final session = await _sessionRepository.getById(widget.sessionId);
+    final session = await _sessionStore.load(widget.sessionId);
     if (mounted) {
       setState(() {
         _session = session;

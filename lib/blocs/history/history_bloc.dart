@@ -4,10 +4,10 @@ import 'history_event.dart';
 import 'history_state.dart';
 
 class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
-  final SessionRepository _sessionRepository;
+  final SessionStore _sessionStore;
 
-  HistoryBloc({SessionRepository? sessionRepository})
-    : _sessionRepository = sessionRepository ?? SessionRepository(),
+  HistoryBloc({SessionStore? sessionStore})
+    : _sessionStore = sessionStore ?? SqliteSessionStore(),
       super(const HistoryInitial()) {
     on<LoadHistory>(_onLoadHistory);
     on<RefreshHistory>(_onRefreshHistory);
@@ -21,7 +21,7 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
     emit(const HistoryLoading());
 
     try {
-      final sessions = await _sessionRepository.getCompleted();
+      final sessions = await _sessionStore.getCompleted();
       emit(HistoryLoaded(sessions));
     } catch (e) {
       emit(HistoryError('Failed to load history: ${e.toString()}'));
@@ -33,7 +33,7 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
     Emitter<HistoryState> emit,
   ) async {
     try {
-      final sessions = await _sessionRepository.getCompleted();
+      final sessions = await _sessionStore.getCompleted();
       emit(HistoryLoaded(sessions));
     } catch (e) {
       emit(HistoryError('Failed to refresh history: ${e.toString()}'));
@@ -45,8 +45,8 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
     Emitter<HistoryState> emit,
   ) async {
     try {
-      await _sessionRepository.delete(event.sessionId);
-      final sessions = await _sessionRepository.getCompleted();
+      await _sessionStore.delete(event.sessionId);
+      final sessions = await _sessionStore.getCompleted();
       emit(HistoryLoaded(sessions));
     } catch (e) {
       emit(HistoryError('Failed to delete session: ${e.toString()}'));
