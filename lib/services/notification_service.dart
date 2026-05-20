@@ -13,8 +13,9 @@ class NotificationService {
   NotificationService({
     FlutterLocalNotificationsPlugin? plugin,
     StreamController<NotificationTap>? tapController,
-  })  : _plugin = plugin ?? FlutterLocalNotificationsPlugin(),
-        _tapController = tapController ?? StreamController<NotificationTap>.broadcast();
+  }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin(),
+       _tapController =
+           tapController ?? StreamController<NotificationTap>.broadcast();
 
   /// Stream of notification-tap events.
   Stream<NotificationTap> get taps => _tapController.stream;

@@ -423,7 +423,7 @@ void main() {
           ),
         ),
         wait: const Duration(milliseconds: 50),
-        expect: () => [isA<SessionActive>(), isA<SessionError>()],
+        expect: () => [isA<SessionError>()],
       );
 
       blocTest<SessionBloc, SessionState>(
@@ -440,7 +440,7 @@ void main() {
           ),
         ),
         wait: const Duration(milliseconds: 50),
-        expect: () => [isA<SessionActive>(), isA<SessionError>()],
+        expect: () => [isA<SessionError>()],
       );
 
       blocTest<SessionBloc, SessionState>(
@@ -452,7 +452,7 @@ void main() {
         seed: () => activeState,
         act: (bloc) => bloc.add(const AddSet('el1')),
         wait: const Duration(milliseconds: 50),
-        expect: () => [isA<SessionActive>(), isA<SessionError>()],
+        expect: () => [isA<SessionError>()],
       );
 
       blocTest<SessionBloc, SessionState>(
@@ -465,7 +465,7 @@ void main() {
         act: (bloc) =>
             bloc.add(const RemoveSet(exerciseLogId: 'el1', setNumber: 1)),
         wait: const Duration(milliseconds: 50),
-        expect: () => [isA<SessionActive>(), isA<SessionError>()],
+        expect: () => [isA<SessionError>()],
       );
 
       blocTest<SessionBloc, SessionState>(
@@ -504,7 +504,7 @@ void main() {
         act: (bloc) =>
             bloc.add(const UndoCompleteSet(exerciseLogId: 'el1', setNumber: 1)),
         wait: const Duration(milliseconds: 50),
-        expect: () => [isA<SessionActive>(), isA<SessionError>()],
+        expect: () => [isA<SessionError>()],
       );
     });
 

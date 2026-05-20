@@ -86,8 +86,6 @@ class _GymTrackerAppState extends State<GymTrackerApp> {
     super.dispose();
   }
 
-
-
   @override
   Widget build(BuildContext context) {
     return MultiBlocProvider(

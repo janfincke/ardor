@@ -50,8 +50,10 @@ void main() {
     ).thenAnswer((_) async => true);
 
     when(
-      () => mockPlugin.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>(),
+      () => mockPlugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >(),
     ).thenReturn(null);
 
     service = NotificationService(plugin: mockPlugin);
@@ -62,29 +64,26 @@ void main() {
   });
 
   group('showSessionNotification', () {
-    test(
-      'calls plugin.show with id=1, static title and body',
-      () async {
-        await service.showSessionNotification();
+    test('calls plugin.show with id=1, static title and body', () async {
+      await service.showSessionNotification();
 
-        final captured = verify(
-          () => mockPlugin.show(
-            captureAny(),
-            captureAny(),
-            captureAny(),
-            any(),
-            payload: any(named: 'payload'),
-          ),
-        ).captured;
+      final captured = verify(
+        () => mockPlugin.show(
+          captureAny(),
+          captureAny(),
+          captureAny(),
+          any(),
+          payload: any(named: 'payload'),
+        ),
+      ).captured;
 
-        expect(captured[0], equals(1));
-        expect(captured[1], equals('Workout in progress'));
-        expect(
-          captured[2],
-          equals('Tap to return to the active workout session.'),
-        );
-      },
-    );
+      expect(captured[0], equals(1));
+      expect(captured[1], equals('Workout in progress'));
+      expect(
+        captured[2],
+        equals('Tap to return to the active workout session.'),
+      );
+    });
 
     test('does not propagate when plugin.show throws', () async {
       when(
@@ -129,9 +128,11 @@ void main() {
           ),
         ),
       ).thenAnswer((invocation) {
-        capturedCallback = invocation.namedArguments[
-          const Symbol('onDidReceiveNotificationResponse')
-        ] as DidReceiveNotificationResponseCallback?;
+        capturedCallback =
+            invocation.namedArguments[const Symbol(
+                  'onDidReceiveNotificationResponse',
+                )]
+                as DidReceiveNotificationResponseCallback?;
         return Future.value(true);
       });
 
@@ -162,9 +163,11 @@ void main() {
           ),
         ),
       ).thenAnswer((invocation) {
-        capturedCallback = invocation.namedArguments[
-          const Symbol('onDidReceiveNotificationResponse')
-        ] as DidReceiveNotificationResponseCallback?;
+        capturedCallback =
+            invocation.namedArguments[const Symbol(
+                  'onDidReceiveNotificationResponse',
+                )]
+                as DidReceiveNotificationResponseCallback?;
         return Future.value(true);
       });
 
@@ -199,9 +202,11 @@ void main() {
           ),
         ),
       ).thenAnswer((invocation) {
-        capturedCallback = invocation.namedArguments[
-          const Symbol('onDidReceiveNotificationResponse')
-        ] as DidReceiveNotificationResponseCallback?;
+        capturedCallback =
+            invocation.namedArguments[const Symbol(
+                  'onDidReceiveNotificationResponse',
+                )]
+                as DidReceiveNotificationResponseCallback?;
         return Future.value(true);
       });
 

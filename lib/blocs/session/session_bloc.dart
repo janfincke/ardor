@@ -122,10 +122,9 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
       event.setLog,
     );
 
-    emit(currentState.copyWith(session: updatedSession));
-
     try {
       await _sessionStore.save(updatedSession);
+      emit(currentState.copyWith(session: updatedSession));
     } catch (e, stackTrace) {
       log(
         'UpdateSetLog failed: $e',
@@ -151,10 +150,9 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
       actualWeight: event.actualWeight,
     );
 
-    emit(currentState.copyWith(session: updatedSession));
-
     try {
       await _sessionStore.save(updatedSession);
+      emit(currentState.copyWith(session: updatedSession));
     } catch (e, stackTrace) {
       log(
         'CompleteSet failed: $e',
@@ -246,10 +244,9 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
       newSetLog,
     );
 
-    emit(currentState.copyWith(session: updatedSession));
-
     try {
       await _sessionStore.save(updatedSession);
+      emit(currentState.copyWith(session: updatedSession));
     } catch (e, stackTrace) {
       log('AddSet failed: $e', name: 'SessionBloc', stackTrace: stackTrace);
       emit(SessionError('Failed to add set: ${e.toString()}'));
@@ -266,10 +263,9 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
       event.setNumber,
     );
 
-    emit(currentState.copyWith(session: updatedSession));
-
     try {
       await _sessionStore.save(updatedSession);
+      emit(currentState.copyWith(session: updatedSession));
     } catch (e, stackTrace) {
       log('RemoveSet failed: $e', name: 'SessionBloc', stackTrace: stackTrace);
       emit(SessionError('Failed to remove set: ${e.toString()}'));
@@ -289,10 +285,9 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
       event.setNumber,
     );
 
-    emit(currentState.copyWith(session: updatedSession));
-
     try {
       await _sessionStore.save(updatedSession);
+      emit(currentState.copyWith(session: updatedSession));
     } catch (e, stackTrace) {
       log(
         'UndoCompleteSet failed: $e',

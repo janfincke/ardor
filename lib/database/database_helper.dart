@@ -2,7 +2,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
 class DatabaseHelper {
-  static const _databaseName = 'gym_tracker.db';
+  static const _databaseName = 'ardor.db';
   static const _databaseVersion = 1;
 
   static Database? _database;
