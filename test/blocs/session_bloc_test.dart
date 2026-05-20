@@ -131,9 +131,7 @@ void main() {
     blocTest<SessionBloc, SessionState>(
       'emits SessionError when StartSession fails',
       build: () {
-        when(
-          () => mockStore.save(any()),
-        ).thenThrow(Exception('DB error'));
+        when(() => mockStore.save(any())).thenThrow(Exception('DB error'));
         return SessionBloc(sessionStore: mockStore);
       },
       act: (bloc) => bloc.add(StartSession(testProgram)),
@@ -164,9 +162,7 @@ void main() {
       build: () {
         when(() => mockStore.save(any())).thenAnswer((_) async {});
         // Simulate slow save to allow ResetSession to process first
-        when(
-          () => mockStore.save(any()),
-        ).thenAnswer((invocation) {
+        when(() => mockStore.save(any())).thenAnswer((invocation) {
           final session = invocation.positionalArguments.first as Session;
           if (session.isCompleted) {
             return Future.delayed(const Duration(milliseconds: 100));
@@ -264,9 +260,7 @@ void main() {
     blocTest<SessionBloc, SessionState>(
       'AbortSession emits SessionInitial even when store.delete throws',
       build: () {
-        when(
-          () => mockStore.delete(any()),
-        ).thenThrow(Exception('DB error'));
+        when(() => mockStore.delete(any())).thenThrow(Exception('DB error'));
         return SessionBloc(sessionStore: mockStore);
       },
       seed: () => SessionActive(session: testSession, elapsedSeconds: 0),
@@ -416,9 +410,7 @@ void main() {
       blocTest<SessionBloc, SessionState>(
         'CompleteSet',
         build: () {
-          when(
-            () => mockStore.save(any()),
-          ).thenThrow(Exception('DB error'));
+          when(() => mockStore.save(any())).thenThrow(Exception('DB error'));
           return SessionBloc(sessionStore: mockStore);
         },
         seed: () => activeState,
@@ -437,9 +429,7 @@ void main() {
       blocTest<SessionBloc, SessionState>(
         'UpdateSetLog',
         build: () {
-          when(
-            () => mockStore.save(any()),
-          ).thenThrow(Exception('DB error'));
+          when(() => mockStore.save(any())).thenThrow(Exception('DB error'));
           return SessionBloc(sessionStore: mockStore);
         },
         seed: () => activeState,
@@ -456,9 +446,7 @@ void main() {
       blocTest<SessionBloc, SessionState>(
         'AddSet',
         build: () {
-          when(
-            () => mockStore.save(any()),
-          ).thenThrow(Exception('DB error'));
+          when(() => mockStore.save(any())).thenThrow(Exception('DB error'));
           return SessionBloc(sessionStore: mockStore);
         },
         seed: () => activeState,
@@ -470,9 +458,7 @@ void main() {
       blocTest<SessionBloc, SessionState>(
         'RemoveSet',
         build: () {
-          when(
-            () => mockStore.save(any()),
-          ).thenThrow(Exception('DB error'));
+          when(() => mockStore.save(any())).thenThrow(Exception('DB error'));
           return SessionBloc(sessionStore: mockStore);
         },
         seed: () => activeState,
@@ -485,9 +471,7 @@ void main() {
       blocTest<SessionBloc, SessionState>(
         'UndoCompleteSet',
         build: () {
-          when(
-            () => mockStore.save(any()),
-          ).thenThrow(Exception('DB error'));
+          when(() => mockStore.save(any())).thenThrow(Exception('DB error'));
           return SessionBloc(sessionStore: mockStore);
         },
         seed: () => SessionActive(

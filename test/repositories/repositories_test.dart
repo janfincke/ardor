@@ -225,9 +225,7 @@ void main() {
         ),
       ).thenAnswer((_) async => []);
 
-      await sessionStore.getInProgress(
-        maxAge: const Duration(hours: 24),
-      );
+      await sessionStore.getInProgress(maxAge: const Duration(hours: 24));
 
       verify(
         () => mockDatabase.delete(
@@ -257,9 +255,7 @@ void main() {
         ),
       ).thenAnswer((_) async => []);
 
-      await sessionStore.getInProgress(
-        maxAge: const Duration(hours: 24),
-      );
+      await sessionStore.getInProgress(maxAge: const Duration(hours: 24));
 
       verify(
         () => mockDatabase.query(

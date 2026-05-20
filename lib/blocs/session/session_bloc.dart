@@ -22,11 +22,11 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     SessionEngine? sessionEngine,
     SessionFactory? sessionFactory,
     TimerPort? timerPort,
-  })  : _sessionStore = sessionStore ?? SqliteSessionStore(),
-        _sessionEngine = sessionEngine ?? const SessionEngine(),
-        _sessionFactory = sessionFactory ?? const SessionFactory(),
-        _timerPort = timerPort ?? FlutterTimer(),
-        super(const SessionInitial()) {
+  }) : _sessionStore = sessionStore ?? SqliteSessionStore(),
+       _sessionEngine = sessionEngine ?? const SessionEngine(),
+       _sessionFactory = sessionFactory ?? const SessionFactory(),
+       _timerPort = timerPort ?? FlutterTimer(),
+       super(const SessionInitial()) {
     on<StartSession>(_onStartSession);
     on<LoadSession>(_onLoadSession);
     on<TickTimer>(_onTickTimer);
@@ -227,7 +227,9 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     final targetLog = currentState.session.exerciseLogs.firstWhere(
       (l) => l.id == event.exerciseLogId,
     );
-    final lastSet = targetLog.setLogs.isNotEmpty ? targetLog.setLogs.last : null;
+    final lastSet = targetLog.setLogs.isNotEmpty
+        ? targetLog.setLogs.last
+        : null;
     final newSetLog = SetLog(
       id: _uuid.v4(),
       setNumber: targetLog.setLogs.length + 1,
@@ -254,10 +256,7 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     }
   }
 
-  Future<void> _onRemoveSet(
-    RemoveSet event,
-    Emitter<SessionState> emit,
-  ) async {
+  Future<void> _onRemoveSet(RemoveSet event, Emitter<SessionState> emit) async {
     final currentState = state;
     if (currentState is! SessionActive) return;
 
@@ -272,11 +271,7 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     try {
       await _sessionStore.save(updatedSession);
     } catch (e, stackTrace) {
-      log(
-        'RemoveSet failed: $e',
-        name: 'SessionBloc',
-        stackTrace: stackTrace,
-      );
+      log('RemoveSet failed: $e', name: 'SessionBloc', stackTrace: stackTrace);
       emit(SessionError('Failed to remove set: ${e.toString()}'));
     }
   }
