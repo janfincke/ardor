@@ -88,6 +88,8 @@ class _SessionSummaryScreenState extends State<SessionSummaryScreen> {
                     _session!.programName,
                     style: Theme.of(context).textTheme.headlineMedium,
                     textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 2,
                   ),
                   const SizedBox(height: 32),
                   _StatCard(

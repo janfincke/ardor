@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../blocs/blocs.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
 import '../theme.dart';
@@ -62,56 +64,73 @@ class _ProgramDetailScreenState extends State<ProgramDetailScreen>
     final program = _program!;
     final exercisesEmpty = program.exercises.isEmpty;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(program.name),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.edit),
-            onPressed: () async {
-              await context.push('/program/edit/${widget.programId}');
-              _loadProgram();
-            },
-          ),
-          FilledButton(
-            onPressed: exercisesEmpty
-                ? null
-                : () => handleStartSession(context, widget.programId),
-            child: const Text('Start'),
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: exercisesEmpty
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.fitness_center,
-                    size: 64,
-                    color: Colors.grey,
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'No exercises yet',
-                    style: TextStyle(fontSize: 18, color: Colors.grey),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
+    return BlocBuilder<SessionBloc, SessionState>(
+      builder: (context, sessionState) {
+        final hasActiveSession = sessionState is SessionActive;
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(program.name),
+            actions: [
+              IconButton(
+                icon: Icon(
+                  Icons.edit,
+                  color: hasActiveSession
+                      ? Theme.of(
+                          context,
+                        ).colorScheme.onSurface.withValues(alpha: 0.38)
+                      : null,
+                ),
+                onPressed: hasActiveSession
+                    ? null
+                    : () async {
+                        await context.push('/program/edit/${widget.programId}');
+                        _loadProgram();
+                      },
+                tooltip: hasActiveSession
+                    ? 'Finish active session to edit'
+                    : 'Edit Program',
               ),
-            )
-          : ListView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppTheme.contentHorizontalPadding,
-                vertical: 16,
+              FilledButton(
+                onPressed: exercisesEmpty
+                    ? null
+                    : () => handleStartSession(context, widget.programId),
+                child: const Text('Start'),
               ),
-              children: [
-                const SizedBox(height: 16),
-                for (final exercise in program.exercises)
-                  _ExerciseListTile(exercise: exercise),
-              ],
-            ),
+              const SizedBox(width: 8),
+            ],
+          ),
+          body: exercisesEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.fitness_center,
+                        size: 64,
+                        color: Colors.grey,
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'No exercises yet',
+                        style: TextStyle(fontSize: 18, color: Colors.grey),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                )
+              : ListView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTheme.contentHorizontalPadding,
+                    vertical: 16,
+                  ),
+                  children: [
+                    const SizedBox(height: 16),
+                    for (final exercise in program.exercises)
+                      _ExerciseListTile(exercise: exercise),
+                  ],
+                ),
+        );
+      },
     );
   }
 }

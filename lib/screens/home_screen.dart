@@ -14,7 +14,10 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(Strings.appName),
+        title: const Text(
+          Strings.appName,
+          style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+        ),
         actions: [
           IconButton(
             onPressed: () => context.push('/settings'),
@@ -89,46 +92,55 @@ class HomeScreen extends StatelessWidget {
               );
             }
 
-            return ListView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppTheme.contentHorizontalPadding,
-                vertical: 16,
-              ),
-              children: [
-                for (final program in state.programs)
-                  _ProgramListTile(
-                    program: program,
-                    onTap: () => context.push('/program/${program.id}'),
-                    onDelete: () {
-                      context.read<ProgramBloc>().add(
-                        DeleteProgram(program.id),
-                      );
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('${program.name} deleted'),
-                          action: SnackBarAction(
-                            label: 'Undo',
-                            onPressed: () {
-                              context.read<ProgramBloc>().add(
-                                AddProgram(program),
-                              );
-                            },
-                          ),
-                        ),
-                      );
-                    },
-                    onStart: () {
-                      if (program.exercises.isNotEmpty) {
-                        handleStartSession(context, program.id);
-                      } else {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Add exercises first')),
-                        );
-                      }
-                    },
-                    onEdit: () => context.push('/program/edit/${program.id}'),
+            return BlocBuilder<SessionBloc, SessionState>(
+              builder: (context, sessionState) {
+                final hasActiveSession = sessionState is SessionActive;
+                return ListView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTheme.contentHorizontalPadding,
+                    vertical: 16,
                   ),
-              ],
+                  children: [
+                    for (final program in state.programs)
+                      _ProgramListTile(
+                        program: program,
+                        hasActiveSession: hasActiveSession,
+                        onTap: () => context.push('/program/${program.id}'),
+                        onDelete: () {
+                          context.read<ProgramBloc>().add(
+                            DeleteProgram(program.id),
+                          );
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('${program.name} deleted'),
+                              action: SnackBarAction(
+                                label: 'Undo',
+                                onPressed: () {
+                                  context.read<ProgramBloc>().add(
+                                    AddProgram(program),
+                                  );
+                                },
+                              ),
+                            ),
+                          );
+                        },
+                        onStart: () {
+                          if (program.exercises.isNotEmpty) {
+                            handleStartSession(context, program.id);
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Add exercises first'),
+                              ),
+                            );
+                          }
+                        },
+                        onEdit: () =>
+                            context.push('/program/edit/${program.id}'),
+                      ),
+                  ],
+                );
+              },
             );
           }
 
@@ -141,6 +153,7 @@ class HomeScreen extends StatelessWidget {
 
 class _ProgramListTile extends StatelessWidget {
   final Program program;
+  final bool hasActiveSession;
   final VoidCallback onTap;
   final VoidCallback onDelete;
   final VoidCallback onStart;
@@ -148,6 +161,7 @@ class _ProgramListTile extends StatelessWidget {
 
   const _ProgramListTile({
     required this.program,
+    required this.hasActiveSession,
     required this.onTap,
     required this.onDelete,
     required this.onStart,
@@ -206,14 +220,23 @@ class _ProgramListTile extends StatelessWidget {
                 ),
                 tooltip: hasExercises ? 'Start Session' : 'Add exercises first',
               ),
-              IconButton(
-                onPressed: onEdit,
-                iconSize: 32,
-                icon: Icon(
-                  Icons.edit,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+              GestureDetector(
+                onTap: hasActiveSession ? () {} : null,
+                child: IconButton(
+                  onPressed: hasActiveSession ? null : onEdit,
+                  iconSize: 28,
+                  icon: Icon(
+                    Icons.edit,
+                    color: hasActiveSession
+                        ? Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.38)
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  tooltip: hasActiveSession
+                      ? 'Finish active session to edit'
+                      : 'Edit Program',
                 ),
-                tooltip: 'Edit Program',
               ),
             ],
           ),
