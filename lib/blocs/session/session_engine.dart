@@ -7,21 +7,33 @@ class SessionEngine {
   const SessionEngine();
 
   /// Marks the specified set as completed with the actual reps and weight.
+  /// Also starts a new rest timer for the next set.
   Session completeSet(
     Session session,
     String exerciseLogId,
     int setNumber, {
     required int actualReps,
     required double actualWeight,
+    required int restDurationSeconds,
+    DateTime? now,
   }) {
+    final currentTime = now ?? DateTime.now();
+    final restStart = session.restStartedAt;
+    var didComplete = false;
+
     final updatedLogs = session.exerciseLogs.map((log) {
       if (log.id == exerciseLogId) {
         final updatedSets = log.setLogs.map((setLog) {
           if (setLog.setNumber == setNumber) {
+            didComplete = true;
+            final actualRest = restStart != null
+                ? currentTime.difference(restStart).inSeconds
+                : 0;
             return setLog.copyWith(
               actualReps: actualReps,
               actualWeight: actualWeight,
               completed: true,
+              actualRestSeconds: actualRest,
             );
           }
           return setLog;
@@ -30,10 +42,17 @@ class SessionEngine {
       }
       return log;
     }).toList();
-    return session.copyWith(exerciseLogs: updatedLogs);
+
+    if (!didComplete) return session;
+
+    return session.copyWith(
+      exerciseLogs: updatedLogs,
+      restStartedAt: currentTime,
+      restDurationSeconds: restDurationSeconds,
+    );
   }
 
-  /// Reverts a completed set back to incomplete.
+  /// Reverts a completed set back to incomplete and clears the rest timer.
   Session undoCompleteSet(
     Session session,
     String exerciseLogId,
@@ -43,7 +62,7 @@ class SessionEngine {
       if (log.id == exerciseLogId) {
         final updatedSets = log.setLogs.map((setLog) {
           if (setLog.setNumber == setNumber) {
-            return setLog.copyWith(completed: false);
+            return setLog.copyWith(completed: false, actualRestSeconds: 0);
           }
           return setLog;
         }).toList();
@@ -51,7 +70,16 @@ class SessionEngine {
       }
       return log;
     }).toList();
-    return session.copyWith(exerciseLogs: updatedLogs);
+    return Session(
+      id: session.id,
+      programId: session.programId,
+      programName: session.programName,
+      startedAt: session.startedAt,
+      completedAt: session.completedAt,
+      exerciseLogs: updatedLogs,
+      restStartedAt: null,
+      restDurationSeconds: null,
+    );
   }
 
   /// Replaces a single [SetLog] (matched by [SetLog.setNumber]).
@@ -80,6 +108,25 @@ class SessionEngine {
       return log;
     }).toList();
     return session.copyWith(exerciseLogs: updatedLogs);
+  }
+
+  /// Clears the active rest timer without completing a set.
+  Session skipRest(Session session) {
+    return Session(
+      id: session.id,
+      programId: session.programId,
+      programName: session.programName,
+      startedAt: session.startedAt,
+      completedAt: session.completedAt,
+      exerciseLogs: session.exerciseLogs,
+      restStartedAt: null,
+      restDurationSeconds: null,
+    );
+  }
+
+  /// Updates the target rest duration for the current or next rest period.
+  Session adjustRestDuration(Session session, int seconds) {
+    return session.copyWith(restDurationSeconds: seconds);
   }
 
   /// Removes the set with [setNumber] from the matching exercise log

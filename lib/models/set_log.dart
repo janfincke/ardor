@@ -8,6 +8,7 @@ class SetLog extends Equatable {
   final double targetWeight;
   final double actualWeight;
   final bool completed;
+  final int actualRestSeconds;
 
   const SetLog({
     required this.id,
@@ -17,6 +18,7 @@ class SetLog extends Equatable {
     required this.targetWeight,
     required this.actualWeight,
     required this.completed,
+    this.actualRestSeconds = 0,
   });
 
   factory SetLog.fromJson(Map<String, dynamic> json) {
@@ -28,6 +30,7 @@ class SetLog extends Equatable {
       targetWeight: (json['targetWeight'] as num).toDouble(),
       actualWeight: (json['actualWeight'] as num).toDouble(),
       completed: json['completed'] as bool,
+      actualRestSeconds: (json['actualRestSeconds'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -40,6 +43,7 @@ class SetLog extends Equatable {
       'targetWeight': targetWeight,
       'actualWeight': actualWeight,
       'completed': completed,
+      'actualRestSeconds': actualRestSeconds,
     };
   }
 
@@ -51,6 +55,7 @@ class SetLog extends Equatable {
     double? targetWeight,
     double? actualWeight,
     bool? completed,
+    int? actualRestSeconds,
   }) {
     return SetLog(
       id: id ?? this.id,
@@ -60,6 +65,7 @@ class SetLog extends Equatable {
       targetWeight: targetWeight ?? this.targetWeight,
       actualWeight: actualWeight ?? this.actualWeight,
       completed: completed ?? this.completed,
+      actualRestSeconds: actualRestSeconds ?? this.actualRestSeconds,
     );
   }
 
@@ -72,5 +78,6 @@ class SetLog extends Equatable {
     targetWeight,
     actualWeight,
     completed,
+    actualRestSeconds,
   ];
 }

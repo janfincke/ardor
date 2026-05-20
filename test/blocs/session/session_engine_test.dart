@@ -59,6 +59,7 @@ void main() {
             2,
             actualReps: 12,
             actualWeight: 85.0,
+            restDurationSeconds: 90,
           );
 
           final sets = result.exerciseLogs.first.setLogs;
@@ -67,6 +68,8 @@ void main() {
           expect(sets[1].actualReps, 12);
           expect(sets[1].actualWeight, 85.0);
           expect(sets[2].completed, false);
+          expect(result.restStartedAt, isNotNull);
+          expect(result.restDurationSeconds, 90);
         },
       );
 
@@ -77,6 +80,7 @@ void main() {
           1,
           actualReps: 12,
           actualWeight: 85.0,
+          restDurationSeconds: 90,
         );
         expect(result, equals(baseSession));
       });
@@ -88,24 +92,62 @@ void main() {
           99,
           actualReps: 12,
           actualWeight: 85.0,
+          restDurationSeconds: 90,
         );
         expect(result, equals(baseSession));
+      });
+
+      test('calculates actualRestSeconds from previous rest timer', () {
+        final restedSession = baseSession.copyWith(
+          restStartedAt: DateTime(2024, 1, 15, 10, 0),
+          restDurationSeconds: 90,
+        );
+        final result = engine.completeSet(
+          restedSession,
+          'el1',
+          2,
+          actualReps: 12,
+          actualWeight: 85.0,
+          restDurationSeconds: 90,
+          now: DateTime(2024, 1, 15, 10, 1, 30),
+        );
+
+        final sets = result.exerciseLogs.first.setLogs;
+        expect(sets[1].actualRestSeconds, 90);
+      });
+
+      test('actualRestSeconds is zero when no previous rest timer', () {
+        final result = engine.completeSet(
+          baseSession,
+          'el1',
+          2,
+          actualReps: 12,
+          actualWeight: 85.0,
+          restDurationSeconds: 90,
+        );
+
+        final sets = result.exerciseLogs.first.setLogs;
+        expect(sets[1].actualRestSeconds, 0);
       });
     });
 
     group('undoCompleteSet', () {
-      test('reverts completed flag to false', () {
+      test('reverts completed flag to false and clears rest timer', () {
         final completedSession = engine.completeSet(
           baseSession,
           'el1',
           2,
           actualReps: 12,
           actualWeight: 85.0,
+          restDurationSeconds: 90,
         );
         final result = engine.undoCompleteSet(completedSession, 'el1', 2);
 
         final sets = result.exerciseLogs.first.setLogs;
         expect(sets[1].completed, false);
+        expect(sets[1].actualRestSeconds, 0);
+        expect(result.restStartedAt, isNull);
+        expect(result.restDurationSeconds, isNull);
       });
 
       test('returns unchanged session when exerciseLogId is not found', () {
@@ -192,6 +234,25 @@ void main() {
       test('returns unchanged session when exerciseLogId is not found', () {
         final result = engine.removeSet(baseSession, 'nonexistent', 1);
         expect(result, equals(baseSession));
+      });
+    });
+
+    group('skipRest', () {
+      test('clears rest timer state', () {
+        final restingSession = baseSession.copyWith(
+          restStartedAt: DateTime(2024, 1, 15, 10, 0),
+          restDurationSeconds: 90,
+        );
+        final result = engine.skipRest(restingSession);
+        expect(result.restStartedAt, isNull);
+        expect(result.restDurationSeconds, isNull);
+      });
+    });
+
+    group('adjustRestDuration', () {
+      test('updates rest duration', () {
+        final result = engine.adjustRestDuration(baseSession, 120);
+        expect(result.restDurationSeconds, 120);
       });
     });
   });

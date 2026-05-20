@@ -35,6 +35,21 @@ class SessionActive extends SessionState {
     return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
 
+  /// Seconds remaining in the current rest period, or null if no rest timer.
+  int? get restRemainingSeconds {
+    final started = session.restStartedAt;
+    final duration = session.restDurationSeconds;
+    if (started == null || duration == null) return null;
+    final elapsed = DateTime.now().difference(started).inSeconds;
+    return duration - elapsed;
+  }
+
+  /// True when the rest timer has reached or passed zero.
+  bool get isRestOver {
+    final remaining = restRemainingSeconds;
+    return remaining != null && remaining <= 0;
+  }
+
   @override
   List<Object?> get props => [session, elapsedSeconds];
 }

@@ -8,6 +8,8 @@ class Session extends Equatable {
   final DateTime startedAt;
   final DateTime? completedAt;
   final List<ExerciseLog> exerciseLogs;
+  final DateTime? restStartedAt;
+  final int? restDurationSeconds;
 
   const Session({
     required this.id,
@@ -16,6 +18,8 @@ class Session extends Equatable {
     required this.startedAt,
     this.completedAt,
     required this.exerciseLogs,
+    this.restStartedAt,
+    this.restDurationSeconds,
   });
 
   bool get isCompleted => completedAt != null;
@@ -50,6 +54,10 @@ class Session extends Equatable {
       exerciseLogs: (json['exerciseLogs'] as List<dynamic>)
           .map((e) => ExerciseLog.fromJson(e as Map<String, dynamic>))
           .toList(),
+      restStartedAt: json['restStartedAt'] != null
+          ? DateTime.fromMillisecondsSinceEpoch(json['restStartedAt'] as int)
+          : null,
+      restDurationSeconds: (json['restDurationSeconds'] as num?)?.toInt(),
     );
   }
 
@@ -61,6 +69,8 @@ class Session extends Equatable {
       'startedAt': startedAt.millisecondsSinceEpoch,
       'completedAt': completedAt?.millisecondsSinceEpoch,
       'exerciseLogs': exerciseLogs.map((e) => e.toJson()).toList(),
+      'restStartedAt': restStartedAt?.millisecondsSinceEpoch,
+      'restDurationSeconds': restDurationSeconds,
     };
   }
 
@@ -71,6 +81,8 @@ class Session extends Equatable {
     DateTime? startedAt,
     DateTime? completedAt,
     List<ExerciseLog>? exerciseLogs,
+    DateTime? restStartedAt,
+    int? restDurationSeconds,
   }) {
     return Session(
       id: id ?? this.id,
@@ -79,6 +91,8 @@ class Session extends Equatable {
       startedAt: startedAt ?? this.startedAt,
       completedAt: completedAt ?? this.completedAt,
       exerciseLogs: exerciseLogs ?? this.exerciseLogs,
+      restStartedAt: restStartedAt ?? this.restStartedAt,
+      restDurationSeconds: restDurationSeconds ?? this.restDurationSeconds,
     );
   }
 
@@ -90,5 +104,7 @@ class Session extends Equatable {
     startedAt,
     completedAt,
     exerciseLogs,
+    restStartedAt,
+    restDurationSeconds,
   ];
 }

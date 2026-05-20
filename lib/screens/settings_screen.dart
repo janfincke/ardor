@@ -4,9 +4,29 @@ import 'package:go_router/go_router.dart';
 import '../blocs/blocs.dart';
 import '../constants/strings.dart';
 import '../generated/build_info.dart';
+import '../repositories/repositories.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  late int _defaultRestDuration;
+
+  @override
+  void initState() {
+    super.initState();
+    _defaultRestDuration =
+        SettingsRepository.instance.defaultRestDurationSeconds;
+  }
+
+  Future<void> _setRestDuration(int seconds) async {
+    await SettingsRepository.instance.setDefaultRestDurationSeconds(seconds);
+    setState(() => _defaultRestDuration = seconds);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +99,79 @@ class SettingsScreen extends StatelessWidget {
                           ),
                         ),
                       ),
+                      const SizedBox(height: 24),
+                      Text(
+                        'Workout',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                      ),
+                      const SizedBox(height: 8),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Default Rest Timer',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Used when adding new exercises to a program.',
+                                style: TextStyle(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              Wrap(
+                                spacing: 12,
+                                runSpacing: 8,
+                                children: [
+                                  _RestPresetChip(
+                                    label: '30s',
+                                    isSelected: _defaultRestDuration == 30,
+                                    onTap: () => _setRestDuration(30),
+                                  ),
+                                  _RestPresetChip(
+                                    label: '1:00',
+                                    isSelected: _defaultRestDuration == 60,
+                                    onTap: () => _setRestDuration(60),
+                                  ),
+                                  _RestPresetChip(
+                                    label: '1:30',
+                                    isSelected: _defaultRestDuration == 90,
+                                    onTap: () => _setRestDuration(90),
+                                  ),
+                                  _RestPresetChip(
+                                    label: '2:00',
+                                    isSelected: _defaultRestDuration == 120,
+                                    onTap: () => _setRestDuration(120),
+                                  ),
+                                  _RestPresetChip(
+                                    label: '3:00',
+                                    isSelected: _defaultRestDuration == 180,
+                                    onTap: () => _setRestDuration(180),
+                                  ),
+                                  _RestPresetChip(
+                                    label: '5:00',
+                                    isSelected: _defaultRestDuration == 300,
+                                    onTap: () => _setRestDuration(300),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -127,6 +220,50 @@ class SettingsScreen extends StatelessWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _RestPresetChip extends StatelessWidget {
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _RestPresetChip({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final bg = isSelected ? colorScheme.primaryContainer : colorScheme.surface;
+    final fg = isSelected
+        ? colorScheme.onPrimaryContainer
+        : colorScheme.onSurface;
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isSelected
+                ? colorScheme.primary
+                : colorScheme.outlineVariant,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: fg,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          ),
+        ),
       ),
     );
   }

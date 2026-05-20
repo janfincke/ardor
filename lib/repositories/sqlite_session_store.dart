@@ -39,6 +39,13 @@ class SqliteSessionStore implements SessionStore {
               sessionMap['completed_at'] as int,
             )
           : null,
+      restStartedAt: sessionMap['rest_started_at'] != null
+          ? DateTime.fromMillisecondsSinceEpoch(
+              sessionMap['rest_started_at'] as int,
+            )
+          : null,
+      restDurationSeconds: (sessionMap['rest_duration_seconds'] as num?)
+          ?.toInt(),
       exerciseLogs: exerciseLogs,
     );
   }
@@ -54,6 +61,8 @@ class SqliteSessionStore implements SessionStore {
       'program_name': session.programName,
       'started_at': session.startedAt.millisecondsSinceEpoch,
       'completed_at': session.completedAt?.millisecondsSinceEpoch,
+      'rest_started_at': session.restStartedAt?.millisecondsSinceEpoch,
+      'rest_duration_seconds': session.restDurationSeconds,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
 
     // Delete existing child rows so we can re-insert the whole aggregate
@@ -198,6 +207,8 @@ class SqliteSessionStore implements SessionStore {
             targetWeight: (map['target_weight'] as num).toDouble(),
             actualWeight: (map['actual_weight'] as num).toDouble(),
             completed: (map['completed'] as int) == 1,
+            actualRestSeconds:
+                (map['actual_rest_seconds'] as num?)?.toInt() ?? 0,
           ),
         )
         .toList();
@@ -231,6 +242,7 @@ class SqliteSessionStore implements SessionStore {
         'target_weight': setLog.targetWeight,
         'actual_weight': setLog.actualWeight,
         'completed': setLog.completed ? 1 : 0,
+        'actual_rest_seconds': setLog.actualRestSeconds,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
     }
   }

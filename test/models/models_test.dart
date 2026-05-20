@@ -150,6 +150,7 @@ void main() {
         targetWeight: 100.0,
         actualWeight: 102.5,
         completed: true,
+        actualRestSeconds: 85,
       );
 
       final restored = SetLog.fromJson(original.toJson());

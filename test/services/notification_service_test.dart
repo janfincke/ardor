@@ -116,6 +116,59 @@ void main() {
     });
   });
 
+  group('showRestTimerExpiredNotification', () {
+    test('calls plugin.show with id=2, rest timer title and body', () async {
+      await service.showRestTimerExpiredNotification();
+
+      final captured = verify(
+        () => mockPlugin.show(
+          captureAny(),
+          captureAny(),
+          captureAny(),
+          any(),
+          payload: any(named: 'payload'),
+        ),
+      ).captured;
+
+      expect(captured[0], equals(2));
+      expect(captured[1], equals('Rest time is over!'));
+      expect(captured[2], equals('Ready for your next set.'));
+    });
+
+    test('does not propagate when plugin.show throws', () async {
+      when(
+        () => mockPlugin.show(
+          any(),
+          any(),
+          any(),
+          any(),
+          payload: any(named: 'payload'),
+        ),
+      ).thenThrow(Exception('platform error'));
+
+      await expectLater(service.showRestTimerExpiredNotification(), completes);
+    });
+  });
+
+  group('dismissRestTimerExpiredNotification', () {
+    test('calls plugin.cancel with id=2', () async {
+      await service.dismissRestTimerExpiredNotification();
+
+      verify(() => mockPlugin.cancel(2, tag: any(named: 'tag'))).called(1);
+    });
+
+    test('does not propagate when plugin.cancel throws', () async {
+      when(
+        () => mockPlugin.cancel(any(), tag: any(named: 'tag')),
+      ).thenThrow(Exception('platform error'));
+
+      await expectLater(
+        service.dismissRestTimerExpiredNotification(),
+        completes,
+      );
+    });
+  });
+
   group('taps', () {
     test('emits NotificationTap when payload matches navigate', () async {
       // Capture the callback passed to initialize
@@ -186,10 +239,10 @@ void main() {
         ),
       );
 
-      final result = await tapFuture;
       // If it was a real tap, this would be a real NotificationTap.
       // But since no tap should fire, the timeout gives us the sentinel.
       // We can't distinguish, so instead just verify no crash and move on.
+      await tapFuture;
     });
 
     test('does not emit after dispose', () async {

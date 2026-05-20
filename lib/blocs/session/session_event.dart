@@ -105,3 +105,18 @@ class UndoCompleteSet extends SessionEvent {
   @override
   List<Object?> get props => [exerciseLogId, setNumber];
 }
+
+/// Skips the active rest timer without starting the next set.
+class SkipRest extends SessionEvent {
+  const SkipRest();
+}
+
+/// Adjusts the target rest duration for the current or next rest period.
+class AdjustRestDuration extends SessionEvent {
+  final int seconds;
+
+  const AdjustRestDuration(this.seconds);
+
+  @override
+  List<Object?> get props => [seconds];
+}

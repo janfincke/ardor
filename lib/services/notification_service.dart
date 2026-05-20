@@ -3,7 +3,9 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'notification_tap.dart';
 
 const int _kSessionNotificationId = 1;
+const int _kRestTimerExpiredNotificationId = 2;
 const String _kChannelId = 'active_session';
+const String _kRestTimerChannelId = 'rest_timer';
 const String _kNavigatePayload = 'navigate:/session';
 
 class NotificationService {
@@ -37,21 +39,31 @@ class NotificationService {
       onDidReceiveNotificationResponse: _onNotificationTap,
     );
 
-    // Create the Android notification channel.
-    await _plugin
+    // Create the Android notification channels.
+    final androidPlugin = _plugin
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
-        >()
-        ?.createNotificationChannel(
-          const AndroidNotificationChannel(
-            _kChannelId,
-            'Active Session',
-            description: 'Shows progress of the current workout session.',
-            importance: Importance.low,
-            playSound: false,
-            enableVibration: false,
-          ),
-        );
+        >();
+    await androidPlugin?.createNotificationChannel(
+      const AndroidNotificationChannel(
+        _kChannelId,
+        'Active Session',
+        description: 'Shows progress of the current workout session.',
+        importance: Importance.low,
+        playSound: false,
+        enableVibration: false,
+      ),
+    );
+    await androidPlugin?.createNotificationChannel(
+      const AndroidNotificationChannel(
+        _kRestTimerChannelId,
+        'Rest Timer',
+        description: 'Alerts when your rest timer has expired.',
+        importance: Importance.high,
+        playSound: true,
+        enableVibration: true,
+      ),
+    );
   }
 
   Future<void> showSessionNotification() async {
@@ -92,6 +104,51 @@ class NotificationService {
   Future<void> dismissSessionNotification() async {
     try {
       await _plugin.cancel(_kSessionNotificationId);
+    } catch (_) {
+      // Silently swallow.
+    }
+  }
+
+  /// Shows a one-time notification when the rest timer expires.
+  Future<void> showRestTimerExpiredNotification() async {
+    try {
+      const androidDetails = AndroidNotificationDetails(
+        _kRestTimerChannelId,
+        'Rest Timer',
+        channelDescription: 'Alerts when your rest timer has expired.',
+        importance: Importance.high,
+        priority: Priority.high,
+        ongoing: false,
+        autoCancel: true,
+        playSound: true,
+        enableVibration: true,
+        visibility: NotificationVisibility.public,
+        icon: 'ic_notification',
+      );
+      const iosDetails = DarwinNotificationDetails(
+        presentSound: true,
+        presentBadge: false,
+      );
+      const details = NotificationDetails(
+        android: androidDetails,
+        iOS: iosDetails,
+      );
+
+      await _plugin.show(
+        _kRestTimerExpiredNotificationId,
+        'Rest time is over!',
+        'Ready for your next set.',
+        details,
+      );
+    } catch (_) {
+      // Silently swallow — notification is best-effort.
+    }
+  }
+
+  /// Dismisses the rest-timer-expired notification.
+  Future<void> dismissRestTimerExpiredNotification() async {
+    try {
+      await _plugin.cancel(_kRestTimerExpiredNotificationId);
     } catch (_) {
       // Silently swallow.
     }

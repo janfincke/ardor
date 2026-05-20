@@ -6,12 +6,14 @@ class ExerciseLog extends Equatable {
   final String exerciseId;
   final String exerciseName;
   final List<SetLog> setLogs;
+  final int restDurationSeconds;
 
   const ExerciseLog({
     required this.id,
     required this.exerciseId,
     required this.exerciseName,
     required this.setLogs,
+    this.restDurationSeconds = 90,
   });
 
   int get completedSets => setLogs.where((s) => s.completed).length;
@@ -28,6 +30,7 @@ class ExerciseLog extends Equatable {
       setLogs: (json['setLogs'] as List<dynamic>)
           .map((e) => SetLog.fromJson(e as Map<String, dynamic>))
           .toList(),
+      restDurationSeconds: (json['restDurationSeconds'] as num?)?.toInt() ?? 90,
     );
   }
 
@@ -37,6 +40,7 @@ class ExerciseLog extends Equatable {
       'exerciseId': exerciseId,
       'exerciseName': exerciseName,
       'setLogs': setLogs.map((e) => e.toJson()).toList(),
+      'restDurationSeconds': restDurationSeconds,
     };
   }
 
@@ -45,15 +49,23 @@ class ExerciseLog extends Equatable {
     String? exerciseId,
     String? exerciseName,
     List<SetLog>? setLogs,
+    int? restDurationSeconds,
   }) {
     return ExerciseLog(
       id: id ?? this.id,
       exerciseId: exerciseId ?? this.exerciseId,
       exerciseName: exerciseName ?? this.exerciseName,
       setLogs: setLogs ?? this.setLogs,
+      restDurationSeconds: restDurationSeconds ?? this.restDurationSeconds,
     );
   }
 
   @override
-  List<Object?> get props => [id, exerciseId, exerciseName, setLogs];
+  List<Object?> get props => [
+    id,
+    exerciseId,
+    exerciseName,
+    setLogs,
+    restDurationSeconds,
+  ];
 }

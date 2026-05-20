@@ -57,6 +57,7 @@ void main() {
       expect(benchLog.exerciseId, 'e1');
       expect(benchLog.exerciseName, 'Bench Press');
       expect(benchLog.setLogs.length, 2);
+      expect(benchLog.restDurationSeconds, 90);
 
       final ohpLog = session.exerciseLogs[1];
       expect(ohpLog.exerciseId, 'e2');

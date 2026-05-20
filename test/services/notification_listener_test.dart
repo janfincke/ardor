@@ -69,6 +69,15 @@ void main() {
     when(
       () => notificationService.dismissSessionNotification(),
     ).thenAnswer((_) async {});
+
+    when(
+      () => notificationService.showRestTimerExpiredNotification(),
+    ).thenAnswer((_) async {});
+
+    when(
+      () => notificationService.dismissRestTimerExpiredNotification(),
+    ).thenAnswer((_) async {});
+
     when(
       () => notificationService.taps,
     ).thenAnswer((_) => const Stream.empty());
@@ -144,6 +153,103 @@ void main() {
       await tester.pump();
 
       verify(() => notificationService.dismissSessionNotification()).called(1);
+    },
+  );
+
+  testWidgets(
+    'Rest timer expiry transition → showRestTimerExpiredNotification called',
+    (tester) async {
+      whenListen<SessionState>(
+        sessionBloc,
+        Stream.fromIterable([
+          _active(elapsedSeconds: 0),
+          SessionActive(
+            session: _makeSession().copyWith(
+              restStartedAt: DateTime(2024, 1, 1, 0, 0),
+              restDurationSeconds: 0,
+            ),
+            elapsedSeconds: 1,
+          ),
+        ]),
+        initialState: const SessionInitial(),
+      );
+
+      await tester.pumpWidget(
+        _buildApp(
+          sessionBloc: sessionBloc,
+          notificationService: notificationService,
+        ),
+      );
+      await tester.pump();
+
+      verify(
+        () => notificationService.showRestTimerExpiredNotification(),
+      ).called(1);
+    },
+  );
+
+  testWidgets('Rest timer expiry fires only once', (tester) async {
+    final expiredState = SessionActive(
+      session: _makeSession().copyWith(
+        restStartedAt: DateTime(2024, 1, 1, 0, 0),
+        restDurationSeconds: 0,
+      ),
+      elapsedSeconds: 1,
+    );
+    whenListen<SessionState>(
+      sessionBloc,
+      Stream.fromIterable([
+        _active(elapsedSeconds: 0),
+        expiredState,
+        expiredState,
+      ]),
+      initialState: const SessionInitial(),
+    );
+
+    await tester.pumpWidget(
+      _buildApp(
+        sessionBloc: sessionBloc,
+        notificationService: notificationService,
+      ),
+    );
+    await tester.pump();
+
+    verify(
+      () => notificationService.showRestTimerExpiredNotification(),
+    ).called(1);
+  });
+
+  testWidgets(
+    'Session ends after rest timer expiry → dismissRestTimerExpiredNotification called',
+    (tester) async {
+      final expiredState = SessionActive(
+        session: _makeSession().copyWith(
+          restStartedAt: DateTime(2024, 1, 1, 0, 0),
+          restDurationSeconds: 0,
+        ),
+        elapsedSeconds: 1,
+      );
+      whenListen<SessionState>(
+        sessionBloc,
+        Stream.fromIterable([
+          _active(elapsedSeconds: 0),
+          expiredState,
+          const SessionInitial(),
+        ]),
+        initialState: const SessionInitial(),
+      );
+
+      await tester.pumpWidget(
+        _buildApp(
+          sessionBloc: sessionBloc,
+          notificationService: notificationService,
+        ),
+      );
+      await tester.pump();
+
+      verify(
+        () => notificationService.dismissRestTimerExpiredNotification(),
+      ).called(1);
     },
   );
 }

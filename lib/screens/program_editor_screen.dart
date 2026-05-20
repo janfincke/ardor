@@ -253,7 +253,9 @@ class _ExerciseEditorTile extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 8),
         child: ListTile(
           title: Text(exercise.name),
-          subtitle: Text('${exercise.sets.length} sets'),
+          subtitle: Text(
+            '${exercise.sets.length} sets · Rest ${_formatRestDuration(exercise.resolveRestDurationSeconds(SettingsRepository.instance.defaultRestDurationSeconds))}',
+          ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -295,10 +297,19 @@ class _ExerciseSheet extends StatefulWidget {
 class _ExerciseSheetState extends State<_ExerciseSheet> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
+  late final TextEditingController _restMinutesController;
+  late final TextEditingController _restSecondsController;
   final _uuid = const Uuid();
   late List<ExerciseSet> _sets;
+  late int _restDurationSeconds;
+  late bool _usesDefaultRestDuration;
+  bool _showRestOptions = false;
 
   bool get isEditing => widget.exercise != null;
+
+  int get _resolvedRestDuration => _usesDefaultRestDuration
+      ? SettingsRepository.instance.defaultRestDurationSeconds
+      : _restDurationSeconds;
 
   @override
   void initState() {
@@ -307,11 +318,22 @@ class _ExerciseSheetState extends State<_ExerciseSheet> {
     _sets = widget.exercise != null
         ? List.from(widget.exercise!.sets)
         : [const ExerciseSet(id: 'temp_1', reps: 10, weight: null)];
+    _usesDefaultRestDuration = widget.exercise?.usesDefaultRestDuration ?? true;
+    _restDurationSeconds = widget.exercise?.restDurationSeconds ?? 90;
+    final resolved = _resolvedRestDuration;
+    _restMinutesController = TextEditingController(
+      text: (resolved ~/ 60).toString(),
+    );
+    _restSecondsController = TextEditingController(
+      text: (resolved % 60).toString().padLeft(2, '0'),
+    );
   }
 
   @override
   void dispose() {
     _nameController.dispose();
+    _restMinutesController.dispose();
+    _restSecondsController.dispose();
     super.dispose();
   }
 
@@ -349,9 +371,34 @@ class _ExerciseSheetState extends State<_ExerciseSheet> {
     );
   }
 
+  void _applyPreset(int seconds) {
+    // Prevent focus steal from text fields to avoid keyboard flicker.
+    FocusScope.of(context).unfocus();
+    setState(() {
+      if (seconds == 90) {
+        _usesDefaultRestDuration = true;
+        _restDurationSeconds = 90;
+      } else {
+        _usesDefaultRestDuration = false;
+        _restDurationSeconds = seconds;
+      }
+      final resolved = _resolvedRestDuration;
+      _restMinutesController.text = (resolved ~/ 60).toString();
+      _restSecondsController.text = (resolved % 60).toString().padLeft(2, '0');
+    });
+  }
+
+  void _updateRestDuration() {
+    final minutes = int.tryParse(_restMinutesController.text) ?? 0;
+    final seconds = int.tryParse(_restSecondsController.text) ?? 0;
+    _restDurationSeconds = (minutes * 60 + seconds).clamp(15, 600);
+    _usesDefaultRestDuration = false;
+  }
+
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
     if (_sets.isEmpty) return;
+    _updateRestDuration();
 
     final exercise = Exercise(
       id: widget.exercise?.id ?? _uuid.v4(),
@@ -361,6 +408,8 @@ class _ExerciseSheetState extends State<_ExerciseSheet> {
             (s) => ExerciseSet(id: _uuid.v4(), reps: s.reps, weight: s.weight),
           )
           .toList(),
+      restDurationSeconds: _restDurationSeconds,
+      usesDefaultRestDuration: _usesDefaultRestDuration,
     );
 
     if (isEditing) {
@@ -494,6 +543,133 @@ class _ExerciseSheetState extends State<_ExerciseSheet> {
                     );
                   },
                 ),
+                const SizedBox(height: 8),
+                GestureDetector(
+                  onTap: () {
+                    setState(() => _showRestOptions = !_showRestOptions);
+                  },
+                  child: Row(
+                    children: [
+                      Text(
+                        'Rest Timer',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        _formatRestDuration(_resolvedRestDuration),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const Spacer(),
+                      AnimatedRotation(
+                        turns: _showRestOptions ? 0.5 : 0,
+                        duration: const Duration(milliseconds: 200),
+                        child: const Icon(Icons.keyboard_arrow_down),
+                      ),
+                    ],
+                  ),
+                ),
+                AnimatedCrossFade(
+                  firstChild: const SizedBox.shrink(),
+                  secondChild: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 8,
+                        children: [
+                          _RestPresetChip(
+                            label: 'Default',
+                            isSelected: _usesDefaultRestDuration,
+                            onTap: () => _applyPreset(90),
+                          ),
+                          _RestPresetChip(
+                            label: '30s',
+                            isSelected:
+                                !_usesDefaultRestDuration &&
+                                _restDurationSeconds == 30,
+                            onTap: () => _applyPreset(30),
+                          ),
+                          _RestPresetChip(
+                            label: '1:00',
+                            isSelected:
+                                !_usesDefaultRestDuration &&
+                                _restDurationSeconds == 60,
+                            onTap: () => _applyPreset(60),
+                          ),
+                          _RestPresetChip(
+                            label: '2:00',
+                            isSelected:
+                                !_usesDefaultRestDuration &&
+                                _restDurationSeconds == 120,
+                            onTap: () => _applyPreset(120),
+                          ),
+                          _RestPresetChip(
+                            label: '3:00',
+                            isSelected:
+                                !_usesDefaultRestDuration &&
+                                _restDurationSeconds == 180,
+                            onTap: () => _applyPreset(180),
+                          ),
+                          _RestPresetChip(
+                            label: '5:00',
+                            isSelected:
+                                !_usesDefaultRestDuration &&
+                                _restDurationSeconds == 300,
+                            onTap: () => _applyPreset(300),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: _restMinutesController,
+                              decoration: const InputDecoration(
+                                labelText: 'Minutes',
+                              ),
+                              keyboardType: TextInputType.number,
+                              onChanged: (_) => _updateRestDuration(),
+                              validator: (val) {
+                                final n = int.tryParse(val ?? '');
+                                if (n == null || n < 0 || n > 10) {
+                                  return '0-10';
+                                }
+                                return null;
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: TextFormField(
+                              controller: _restSecondsController,
+                              decoration: const InputDecoration(
+                                labelText: 'Seconds',
+                              ),
+                              keyboardType: TextInputType.number,
+                              onChanged: (_) => _updateRestDuration(),
+                              validator: (val) {
+                                final n = int.tryParse(val ?? '');
+                                if (n == null || n < 0 || n > 59) {
+                                  return '0-59';
+                                }
+                                return null;
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                  ),
+                  crossFadeState: _showRestOptions
+                      ? CrossFadeState.showSecond
+                      : CrossFadeState.showFirst,
+                  duration: const Duration(milliseconds: 200),
+                ),
                 const SizedBox(height: 24),
                 ElevatedButton(
                   onPressed: _submit,
@@ -501,6 +677,58 @@ class _ExerciseSheetState extends State<_ExerciseSheet> {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _formatRestDuration(int seconds) {
+  final m = seconds ~/ 60;
+  final s = seconds % 60;
+  if (m == 0) return '${s}s';
+  if (s == 0) return '$m:00';
+  return '$m:${s.toString().padLeft(2, '0')}';
+}
+
+class _RestPresetChip extends StatelessWidget {
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _RestPresetChip({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final bg = isSelected ? colorScheme.primaryContainer : colorScheme.surface;
+    final fg = isSelected
+        ? colorScheme.onPrimaryContainer
+        : colorScheme.onSurface;
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isSelected
+                ? colorScheme.primary
+                : colorScheme.outlineVariant,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: fg,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
           ),
         ),
       ),

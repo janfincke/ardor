@@ -6,8 +6,16 @@ class Exercise extends Equatable {
   final String id;
   final String name;
   final List<ExerciseSet> sets;
+  final int restDurationSeconds;
+  final bool usesDefaultRestDuration;
 
-  const Exercise({required this.id, required this.name, required this.sets});
+  const Exercise({
+    required this.id,
+    required this.name,
+    required this.sets,
+    this.restDurationSeconds = 90,
+    this.usesDefaultRestDuration = true,
+  });
 
   factory Exercise.fromJson(Map<String, dynamic> json) {
     List<ExerciseSet> parsedSets;
@@ -34,6 +42,8 @@ class Exercise extends Equatable {
       id: json['id'] as String,
       name: json['name'] as String,
       sets: parsedSets,
+      restDurationSeconds: (json['restDurationSeconds'] as num?)?.toInt() ?? 90,
+      usesDefaultRestDuration: json['usesDefaultRestDuration'] as bool? ?? true,
     );
   }
 
@@ -42,17 +52,39 @@ class Exercise extends Equatable {
       'id': id,
       'name': name,
       'sets': sets.map((e) => e.toJson()).toList(),
+      'restDurationSeconds': restDurationSeconds,
+      'usesDefaultRestDuration': usesDefaultRestDuration,
     };
   }
 
-  Exercise copyWith({String? id, String? name, List<ExerciseSet>? sets}) {
+  Exercise copyWith({
+    String? id,
+    String? name,
+    List<ExerciseSet>? sets,
+    int? restDurationSeconds,
+    bool? usesDefaultRestDuration,
+  }) {
     return Exercise(
       id: id ?? this.id,
       name: name ?? this.name,
       sets: sets ?? this.sets,
+      restDurationSeconds: restDurationSeconds ?? this.restDurationSeconds,
+      usesDefaultRestDuration:
+          usesDefaultRestDuration ?? this.usesDefaultRestDuration,
     );
   }
 
+  /// Resolves the effective rest duration, falling back to the global default
+  /// when [usesDefaultRestDuration] is true.
+  int resolveRestDurationSeconds(int globalDefault) =>
+      usesDefaultRestDuration ? globalDefault : restDurationSeconds;
+
   @override
-  List<Object?> get props => [id, name, sets];
+  List<Object?> get props => [
+    id,
+    name,
+    sets,
+    restDurationSeconds,
+    usesDefaultRestDuration,
+  ];
 }

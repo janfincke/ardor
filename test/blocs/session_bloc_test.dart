@@ -273,7 +273,7 @@ void main() {
     );
 
     blocTest<SessionBloc, SessionState>(
-      'CompleteSet saves session with completed set',
+      'CompleteSet saves session with completed set and starts rest timer',
       build: () {
         when(() => mockStore.save(any())).thenAnswer((_) async {});
         return SessionBloc(sessionStore: mockStore);
@@ -304,6 +304,73 @@ void main() {
         expect(setLog.completed, true);
         expect(setLog.actualReps, 12);
         expect(setLog.actualWeight, 85.0);
+        expect(savedSession.restStartedAt, isNotNull);
+        expect(savedSession.restDurationSeconds, 90);
+      },
+    );
+
+    blocTest<SessionBloc, SessionState>(
+      'CompleteSet resets rest timer to exercise default after adjustment',
+      build: () {
+        when(() => mockStore.save(any())).thenAnswer((_) async {});
+        return SessionBloc(sessionStore: mockStore);
+      },
+      seed: () => SessionActive(
+        session: Session(
+          id: 'session1',
+          programId: 'p1',
+          programName: 'Push Day',
+          startedAt: DateTime(2024, 1, 15, 10, 0),
+          exerciseLogs: [
+            ExerciseLog(
+              id: 'el1',
+              exerciseId: 'e1',
+              exerciseName: 'Bench Press',
+              setLogs: [
+                SetLog(
+                  id: 'sl1',
+                  setNumber: 1,
+                  targetReps: 10,
+                  actualReps: 10,
+                  targetWeight: 80.0,
+                  actualWeight: 80.0,
+                  completed: false,
+                ),
+                SetLog(
+                  id: 'sl2',
+                  setNumber: 2,
+                  targetReps: 10,
+                  actualReps: 10,
+                  targetWeight: 80.0,
+                  actualWeight: 80.0,
+                  completed: false,
+                ),
+              ],
+              restDurationSeconds: 90,
+            ),
+          ],
+          restStartedAt: DateTime(2024, 1, 15, 10, 0, 30),
+          restDurationSeconds: 60,
+        ),
+        elapsedSeconds: 0,
+      ),
+      act: (bloc) => bloc.add(
+        const CompleteSet(
+          exerciseLogId: 'el1',
+          setNumber: 2,
+          actualReps: 12,
+          actualWeight: 85.0,
+        ),
+      ),
+      wait: const Duration(milliseconds: 50),
+      verify: (_) {
+        final captured = verify(() => mockStore.save(captureAny())).captured;
+        final savedSession = captured.last as Session;
+        final setLog = savedSession.exerciseLogs.first.setLogs[1];
+        expect(setLog.completed, true);
+        // Next rest should reset to the exercise default (90), not the
+        // previously adjusted value (60).
+        expect(savedSession.restDurationSeconds, 90);
       },
     );
 
@@ -391,7 +458,63 @@ void main() {
         ),
       ],
       verify: (_) {
-        verify(() => mockStore.save(any())).called(1);
+        final captured = verify(() => mockStore.save(captureAny())).captured;
+        final savedSession = captured.last as Session;
+        expect(savedSession.restStartedAt, isNull);
+        expect(savedSession.restDurationSeconds, isNull);
+      },
+    );
+
+    blocTest<SessionBloc, SessionState>(
+      'SkipRest clears rest timer and saves session',
+      build: () {
+        when(() => mockStore.save(any())).thenAnswer((_) async {});
+        return SessionBloc(sessionStore: mockStore);
+      },
+      seed: () => SessionActive(
+        session: Session(
+          id: 'session1',
+          programId: 'p1',
+          programName: 'Push Day',
+          startedAt: DateTime(2024, 1, 15, 10, 0),
+          exerciseLogs: [testExerciseLogWithSet],
+          restStartedAt: DateTime(2024, 1, 15, 10, 0),
+          restDurationSeconds: 90,
+        ),
+        elapsedSeconds: 0,
+      ),
+      act: (bloc) => bloc.add(const SkipRest()),
+      wait: const Duration(milliseconds: 50),
+      verify: (_) {
+        final captured = verify(() => mockStore.save(captureAny())).captured;
+        final savedSession = captured.last as Session;
+        expect(savedSession.restStartedAt, isNull);
+        expect(savedSession.restDurationSeconds, isNull);
+      },
+    );
+
+    blocTest<SessionBloc, SessionState>(
+      'AdjustRestDuration updates duration and saves session',
+      build: () {
+        when(() => mockStore.save(any())).thenAnswer((_) async {});
+        return SessionBloc(sessionStore: mockStore);
+      },
+      seed: () => SessionActive(
+        session: Session(
+          id: 'session1',
+          programId: 'p1',
+          programName: 'Push Day',
+          startedAt: DateTime(2024, 1, 15, 10, 0),
+          exerciseLogs: [testExerciseLogWithSet],
+        ),
+        elapsedSeconds: 0,
+      ),
+      act: (bloc) => bloc.add(const AdjustRestDuration(120)),
+      wait: const Duration(milliseconds: 50),
+      verify: (_) {
+        final captured = verify(() => mockStore.save(captureAny())).captured;
+        final savedSession = captured.last as Session;
+        expect(savedSession.restDurationSeconds, 120);
       },
     );
 
@@ -503,6 +626,41 @@ void main() {
         ),
         act: (bloc) =>
             bloc.add(const UndoCompleteSet(exerciseLogId: 'el1', setNumber: 1)),
+        wait: const Duration(milliseconds: 50),
+        expect: () => [isA<SessionError>()],
+      );
+
+      blocTest<SessionBloc, SessionState>(
+        'SkipRest',
+        build: () {
+          when(() => mockStore.save(any())).thenThrow(Exception('DB error'));
+          return SessionBloc(sessionStore: mockStore);
+        },
+        seed: () => SessionActive(
+          session: Session(
+            id: 'session1',
+            programId: 'p1',
+            programName: 'Push Day',
+            startedAt: DateTime(2024, 1, 15, 10, 0),
+            exerciseLogs: [testExerciseLogWithSet],
+            restStartedAt: DateTime(2024, 1, 15, 10, 0),
+            restDurationSeconds: 90,
+          ),
+          elapsedSeconds: 0,
+        ),
+        act: (bloc) => bloc.add(const SkipRest()),
+        wait: const Duration(milliseconds: 50),
+        expect: () => [isA<SessionError>()],
+      );
+
+      blocTest<SessionBloc, SessionState>(
+        'AdjustRestDuration',
+        build: () {
+          when(() => mockStore.save(any())).thenThrow(Exception('DB error'));
+          return SessionBloc(sessionStore: mockStore);
+        },
+        seed: () => activeState,
+        act: (bloc) => bloc.add(const AdjustRestDuration(120)),
         wait: const Duration(milliseconds: 50),
         expect: () => [isA<SessionError>()],
       );

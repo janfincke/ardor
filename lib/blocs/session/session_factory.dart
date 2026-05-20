@@ -1,4 +1,5 @@
 import '../../models/models.dart';
+import '../../repositories/settings_repository.dart';
 
 /// Constructs a [Session] from a [Program].
 ///
@@ -13,6 +14,8 @@ class SessionFactory {
     required String sessionId,
     required String Function() generateId,
   }) {
+    final globalDefault =
+        SettingsRepository.instance.defaultRestDurationSeconds;
     final exerciseLogs = program.exercises.map((exercise) {
       int setNumber = 1;
       final setLogs = exercise.sets.map((set) {
@@ -32,6 +35,7 @@ class SessionFactory {
         exerciseId: exercise.id,
         exerciseName: exercise.name,
         setLogs: setLogs,
+        restDurationSeconds: exercise.resolveRestDurationSeconds(globalDefault),
       );
     }).toList();
 

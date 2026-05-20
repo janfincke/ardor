@@ -29,6 +29,11 @@ void main() async {
   } catch (_) {
     // Start normally if restore fails
   }
+  try {
+    await SettingsRepository.instance.load();
+  } catch (_) {
+    // Run with defaults if settings load fails
+  }
   runApp(
     GymTrackerApp(
       inProgressSessionId: inProgressSessionId,
@@ -59,6 +64,7 @@ class _GymTrackerAppState extends State<GymTrackerApp> {
   late final ThemeBloc _themeBloc;
   late final NotificationService _notificationService;
   bool _sessionNotificationActive = false;
+  bool _wasRestOver = false;
   bool _overlayFinishOpen = false;
   bool _overlayAbandonOpen = false;
 
@@ -118,10 +124,19 @@ class _GymTrackerAppState extends State<GymTrackerApp> {
               _sessionNotificationActive = true;
               _notificationService.showSessionNotification();
             }
+            final isRestOver = state.isRestOver;
+            if (!_wasRestOver && isRestOver) {
+              _notificationService.showRestTimerExpiredNotification();
+            }
+            _wasRestOver = isRestOver;
           } else {
             if (_sessionNotificationActive) {
               _sessionNotificationActive = false;
               _notificationService.dismissSessionNotification();
+            }
+            if (_wasRestOver) {
+              _wasRestOver = false;
+              _notificationService.dismissRestTimerExpiredNotification();
             }
           }
         },

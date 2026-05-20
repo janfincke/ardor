@@ -38,6 +38,8 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     on<AddSet>(_onAddSet);
     on<RemoveSet>(_onRemoveSet);
     on<UndoCompleteSet>(_onUndoCompleteSet);
+    on<SkipRest>(_onSkipRest);
+    on<AdjustRestDuration>(_onAdjustRestDuration);
   }
 
   Future<void> _onStartSession(
@@ -142,12 +144,20 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     final currentState = state;
     if (currentState is! SessionActive) return;
 
+    final targetLog = currentState.session.exerciseLogs.firstWhere(
+      (l) => l.id == event.exerciseLogId,
+    );
+    // Always reset to the exercise default for the next rest period.
+    // AdjustRestDuration only affects the currently active rest timer.
+    final restDuration = targetLog.restDurationSeconds;
+
     final updatedSession = _sessionEngine.completeSet(
       currentState.session,
       event.exerciseLogId,
       event.setNumber,
       actualReps: event.actualReps,
       actualWeight: event.actualWeight,
+      restDurationSeconds: restDuration,
     );
 
     try {
@@ -295,6 +305,46 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
         stackTrace: stackTrace,
       );
       emit(SessionError('Failed to undo set completion: ${e.toString()}'));
+    }
+  }
+
+  Future<void> _onSkipRest(SkipRest event, Emitter<SessionState> emit) async {
+    final currentState = state;
+    if (currentState is! SessionActive) return;
+
+    final updatedSession = _sessionEngine.skipRest(currentState.session);
+
+    try {
+      await _sessionStore.save(updatedSession);
+      emit(currentState.copyWith(session: updatedSession));
+    } catch (e, stackTrace) {
+      log('SkipRest failed: $e', name: 'SessionBloc', stackTrace: stackTrace);
+      emit(SessionError('Failed to skip rest: ${e.toString()}'));
+    }
+  }
+
+  Future<void> _onAdjustRestDuration(
+    AdjustRestDuration event,
+    Emitter<SessionState> emit,
+  ) async {
+    final currentState = state;
+    if (currentState is! SessionActive) return;
+
+    final updatedSession = _sessionEngine.adjustRestDuration(
+      currentState.session,
+      event.seconds,
+    );
+
+    try {
+      await _sessionStore.save(updatedSession);
+      emit(currentState.copyWith(session: updatedSession));
+    } catch (e, stackTrace) {
+      log(
+        'AdjustRestDuration failed: $e',
+        name: 'SessionBloc',
+        stackTrace: stackTrace,
+      );
+      emit(SessionError('Failed to adjust rest: ${e.toString()}'));
     }
   }
 

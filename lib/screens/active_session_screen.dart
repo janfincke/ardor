@@ -209,6 +209,7 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
               textAlign: TextAlign.center,
             ),
           ),
+          _buildRestTimerBanner(state),
           Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.only(
@@ -273,6 +274,69 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
                 ],
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRestTimerBanner(SessionActive state) {
+    final remaining = state.restRemainingSeconds;
+    if (remaining == null || state.isRestOver) {
+      return const SizedBox.shrink();
+    }
+
+    final minutes = remaining ~/ 60;
+    final seconds = remaining % 60;
+    final display =
+        '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      color: Theme.of(context).colorScheme.secondaryContainer,
+      child: Row(
+        children: [
+          Icon(
+            Icons.timer,
+            color: Theme.of(context).colorScheme.onSecondaryContainer,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Rest: $display',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontFamily: 'monospace',
+                color: Theme.of(context).colorScheme.onSecondaryContainer,
+              ),
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.remove),
+            onPressed: () {
+              final current = state.session.restDurationSeconds ?? 90;
+              context.read<SessionBloc>().add(
+                AdjustRestDuration((current - 15).clamp(15, 600)),
+              );
+            },
+            color: Theme.of(context).colorScheme.onSecondaryContainer,
+          ),
+          IconButton(
+            icon: const Icon(Icons.add),
+            onPressed: () {
+              final current = state.session.restDurationSeconds ?? 90;
+              context.read<SessionBloc>().add(
+                AdjustRestDuration((current + 15).clamp(15, 600)),
+              );
+            },
+            color: Theme.of(context).colorScheme.onSecondaryContainer,
+          ),
+          TextButton(
+            onPressed: () {
+              context.read<SessionBloc>().add(const SkipRest());
+            },
+            child: const Text('Skip'),
           ),
         ],
       ),
