@@ -15,6 +15,10 @@ void main() {
     when(
       () => notificationService.dismissSessionNotification(),
     ).thenAnswer((_) async {});
+    when(() => notificationService.taps).thenAnswer(
+      (_) => const Stream.empty(),
+    );
+    when(() => notificationService.dispose()).thenReturn(null);
 
     await tester.pumpWidget(
       GymTrackerApp(notificationService: notificationService),

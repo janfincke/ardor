@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart' as gr;
@@ -56,6 +57,8 @@ class _GymTrackerAppState extends State<GymTrackerApp> {
   bool _overlayFinishOpen = false;
   bool _overlayAbandonOpen = false;
 
+  StreamSubscription<NotificationTap>? _tapSubscription;
+
   @override
   void initState() {
     super.initState();
@@ -66,13 +69,24 @@ class _GymTrackerAppState extends State<GymTrackerApp> {
       'notificationService is required',
     );
     _notificationService = widget.notificationService!;
+    _tapSubscription = _notificationService.taps.listen((_) {
+      final location =
+          _router.routerDelegate.currentConfiguration.last.matchedLocation;
+      if (!location.startsWith('/session')) {
+        _router.push('/session');
+      }
+    });
   }
 
   @override
   void dispose() {
+    _tapSubscription?.cancel();
+    _notificationService.dispose();
     _themeBloc.close();
     super.dispose();
   }
+
+
 
   @override
   Widget build(BuildContext context) {

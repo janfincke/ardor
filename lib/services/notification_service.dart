@@ -1,6 +1,6 @@
+import 'dart:async';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:go_router/go_router.dart';
-import '../router.dart';
+import 'notification_tap.dart';
 
 const int _kSessionNotificationId = 1;
 const String _kChannelId = 'active_session';
@@ -8,9 +8,16 @@ const String _kNavigatePayload = 'navigate:/session';
 
 class NotificationService {
   final FlutterLocalNotificationsPlugin _plugin;
+  final StreamController<NotificationTap> _tapController;
 
-  NotificationService({FlutterLocalNotificationsPlugin? plugin})
-    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+  NotificationService({
+    FlutterLocalNotificationsPlugin? plugin,
+    StreamController<NotificationTap>? tapController,
+  })  : _plugin = plugin ?? FlutterLocalNotificationsPlugin(),
+        _tapController = tapController ?? StreamController<NotificationTap>.broadcast();
+
+  /// Stream of notification-tap events.
+  Stream<NotificationTap> get taps => _tapController.stream;
 
   Future<void> init() async {
     const androidInit = AndroidInitializationSettings('ic_notification');
@@ -91,12 +98,11 @@ class NotificationService {
 
   void _onNotificationTap(NotificationResponse response) {
     if (response.payload != _kNavigatePayload) return;
-    final context = rootNavigatorKey.currentContext;
-    if (context == null) return;
-    final router = GoRouter.of(context);
-    final location =
-        router.routerDelegate.currentConfiguration.last.matchedLocation;
-    if (location.startsWith('/session')) return;
-    router.push('/session');
+    if (_tapController.isClosed) return;
+    _tapController.add(const NotificationTap());
+  }
+
+  void dispose() {
+    _tapController.close();
   }
 }

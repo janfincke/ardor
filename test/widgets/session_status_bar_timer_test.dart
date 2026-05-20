@@ -31,6 +31,8 @@ MockNotificationService _mockNotif() {
   final n = MockNotificationService();
   when(() => n.showSessionNotification()).thenAnswer((_) async {});
   when(() => n.dismissSessionNotification()).thenAnswer((_) async {});
+  when(() => n.taps).thenAnswer((_) => const Stream.empty());
+  when(() => n.dispose()).thenReturn(null);
   return n;
 }
 
