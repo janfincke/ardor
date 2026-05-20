@@ -14,7 +14,12 @@ import 'widgets/widgets.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final notificationService = NotificationService();
-  await notificationService.init();
+  try {
+    await notificationService.init();
+  } catch (_) {
+    // Notification channel init failed (e.g. missing icon resource).
+    // App runs without notification support.
+  }
   String? inProgressSessionId;
   try {
     final session = await SqliteSessionStore().getInProgress(
