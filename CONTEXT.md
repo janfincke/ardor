@@ -27,3 +27,11 @@ The record of a single performed set within a session. Tracks target/actual reps
 ## Rest Timer
 
 A countdown that starts automatically when a set is marked complete. Persists across app backgrounding. Advisory — the user can skip or override it at any time.
+
+## SessionOverlay
+
+A persistent bar at the bottom of the screen that displays the active session's program name and elapsed timer when the user navigates away from the session screen. Owns finish and abandon flows.
+
+## NotificationBridge
+
+Coordinates between SessionBloc state changes and the platform notification service. Shows a persistent notification during active sessions and a rest-timer-expired alert. Owns notification-tap navigation.

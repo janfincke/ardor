@@ -1,6 +1,9 @@
 export 'session_bloc.dart';
 export 'session_event.dart';
 export 'session_state.dart';
+export 'session_overlay_bloc.dart';
+export 'session_overlay_event.dart';
+export 'session_overlay_state.dart';
 export 'timer_port.dart';
 export 'flutter_timer.dart';
 export 'session_engine.dart';

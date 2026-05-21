@@ -17,6 +17,10 @@ class MockSessionBloc extends MockBloc<SessionEvent, SessionState>
 
 class MockNotificationService extends Mock implements NotificationService {}
 
+class MockSessionOverlayBloc
+    extends MockBloc<SessionOverlayEvent, SessionOverlayState>
+    implements SessionOverlayBloc {}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -37,19 +41,28 @@ SessionActive _active({
   elapsedSeconds: elapsedSeconds,
 );
 
+MockSessionOverlayBloc _mockOverlayBloc() {
+  final bloc = MockSessionOverlayBloc();
+  when(() => bloc.state).thenReturn(const OverlayHidden());
+  when(
+    () => bloc.stream,
+  ).thenAnswer((_) => Stream.fromIterable([const OverlayHidden()]));
+  when(() => bloc.close()).thenAnswer((_) async {});
+  return bloc;
+}
+
 // ---------------------------------------------------------------------------
 // Widget under test
-//
-// Pass sessionBloc directly into GymTrackerApp so the BlocListener inside
-// uses the mock rather than the internally-created SessionBloc.
 // ---------------------------------------------------------------------------
 
 Widget _buildApp({
   required MockSessionBloc sessionBloc,
   required MockNotificationService notificationService,
+  MockSessionOverlayBloc? overlayBloc,
 }) {
   return GymTrackerApp(
     sessionBloc: sessionBloc,
+    sessionOverlayBloc: overlayBloc ?? _mockOverlayBloc(),
     notificationService: notificationService,
   );
 }
