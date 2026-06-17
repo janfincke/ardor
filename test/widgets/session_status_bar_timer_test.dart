@@ -4,6 +4,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:ardor/blocs/blocs.dart';
 import 'package:ardor/main.dart';
@@ -16,6 +17,9 @@ class MockSessionBloc extends MockBloc<SessionEvent, SessionState>
     implements SessionBloc {}
 
 class MockNotificationService extends Mock implements NotificationService {}
+
+class MockProgramBloc extends MockBloc<ProgramEvent, ProgramState>
+    implements ProgramBloc {}
 
 class MockSessionStore extends Mock implements SessionStore {}
 
@@ -45,14 +49,28 @@ MockNotificationService _mockNotif() {
   return n;
 }
 
+MockProgramBloc mockProgramBloc() {
+  final bloc = MockProgramBloc();
+  whenListen<ProgramState>(
+    bloc,
+    const Stream.empty(),
+    initialState: const ProgramLoaded([]),
+  );
+  return bloc;
+}
+
 MockSessionOverlayBloc _mockOverlayBloc() {
   final bloc = MockSessionOverlayBloc();
-  when(() => bloc.state).thenReturn(const OverlayHidden());
   return bloc;
 }
 
 void main() {
   late MockSessionBloc sessionBloc;
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
   late MockSessionOverlayBloc overlayBloc;
 
   setUp(() {
@@ -78,6 +96,7 @@ void main() {
         sessionBloc: sessionBloc,
         sessionOverlayBloc: overlayBloc,
         notificationService: _mockNotif(),
+        programBloc: mockProgramBloc(),
       ),
     );
     await tester.pumpAndSettle();
@@ -106,6 +125,7 @@ void main() {
         sessionBloc: sessionBloc,
         sessionOverlayBloc: overlayBloc,
         notificationService: _mockNotif(),
+        programBloc: mockProgramBloc(),
       ),
     );
     await tester.pumpAndSettle();
@@ -143,6 +163,7 @@ void main() {
         sessionBloc: sessionBloc,
         sessionOverlayBloc: overlayBloc,
         notificationService: _mockNotif(),
+        programBloc: mockProgramBloc(),
       ),
     );
     await tester.pumpAndSettle();

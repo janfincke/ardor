@@ -44,6 +44,7 @@ class GymTrackerApp extends StatefulWidget {
   final String? inProgressSessionId;
   final NotificationService? notificationService;
   // Injectable for testing; production always uses null (bloc created internally).
+  final ProgramBloc? programBloc;
   final SessionBloc? sessionBloc;
   final SessionOverlayBloc? sessionOverlayBloc;
 
@@ -51,6 +52,7 @@ class GymTrackerApp extends StatefulWidget {
     super.key,
     this.inProgressSessionId,
     this.notificationService,
+    this.programBloc,
     this.sessionBloc,
     this.sessionOverlayBloc,
   });
@@ -100,7 +102,10 @@ class _GymTrackerAppState extends State<GymTrackerApp> {
     return MultiBlocProvider(
       providers: [
         BlocProvider.value(value: _themeBloc),
-        BlocProvider(create: (_) => ProgramBloc()..add(const LoadPrograms())),
+        if (widget.programBloc != null)
+          BlocProvider<ProgramBloc>.value(value: widget.programBloc!)
+        else
+          BlocProvider(create: (_) => ProgramBloc()..add(const LoadPrograms())),
         if (widget.sessionBloc != null)
           BlocProvider<SessionBloc>.value(value: widget.sessionBloc!)
         else

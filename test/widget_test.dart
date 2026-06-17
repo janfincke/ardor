@@ -2,20 +2,37 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
 import 'package:ardor/blocs/blocs.dart';
 import 'package:ardor/main.dart';
-import 'package:ardor/repositories/repositories.dart';
 import 'package:ardor/services/services.dart';
 
 class MockNotificationService extends Mock implements NotificationService {}
 
-class MockSessionStore extends Mock implements SessionStore {}
+class MockProgramBloc extends MockBloc<ProgramEvent, ProgramState>
+    implements ProgramBloc {}
 
 class MockSessionOverlayBloc
     extends MockBloc<SessionOverlayEvent, SessionOverlayState>
     implements SessionOverlayBloc {}
 
+MockProgramBloc mockProgramBloc() {
+  final bloc = MockProgramBloc();
+  whenListen<ProgramState>(
+    bloc,
+    const Stream.empty(),
+    initialState: const ProgramLoaded([]),
+  );
+  return bloc;
+}
+
 void main() {
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
   testWidgets('App smoke test', (WidgetTester tester) async {
     final notificationService = MockNotificationService();
     when(() => notificationService.init()).thenAnswer((_) async {});
@@ -47,6 +64,7 @@ void main() {
       GymTrackerApp(
         notificationService: notificationService,
         sessionOverlayBloc: overlayBloc,
+        programBloc: mockProgramBloc(),
       ),
     );
     await tester.pumpAndSettle();

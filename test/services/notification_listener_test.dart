@@ -2,6 +2,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:ardor/blocs/blocs.dart';
 import 'package:ardor/main.dart';
@@ -16,6 +17,9 @@ class MockSessionBloc extends MockBloc<SessionEvent, SessionState>
     implements SessionBloc {}
 
 class MockNotificationService extends Mock implements NotificationService {}
+
+class MockProgramBloc extends MockBloc<ProgramEvent, ProgramState>
+    implements ProgramBloc {}
 
 class MockSessionOverlayBloc
     extends MockBloc<SessionOverlayEvent, SessionOverlayState>
@@ -51,6 +55,16 @@ MockSessionOverlayBloc _mockOverlayBloc() {
   return bloc;
 }
 
+MockProgramBloc mockProgramBloc() {
+  final bloc = MockProgramBloc();
+  whenListen<ProgramState>(
+    bloc,
+    const Stream.empty(),
+    initialState: const ProgramLoaded([]),
+  );
+  return bloc;
+}
+
 // ---------------------------------------------------------------------------
 // Widget under test
 // ---------------------------------------------------------------------------
@@ -64,11 +78,17 @@ Widget _buildApp({
     sessionBloc: sessionBloc,
     sessionOverlayBloc: overlayBloc ?? _mockOverlayBloc(),
     notificationService: notificationService,
+    programBloc: mockProgramBloc(),
   );
 }
 
 void main() {
   late MockSessionBloc sessionBloc;
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
   late MockNotificationService notificationService;
 
   setUp(() {

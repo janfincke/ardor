@@ -60,3 +60,7 @@ app.*.map.json
 
 # CocoIndex code search artifacts
 .cocoindex_code/
+# Release signing secrets
+*.jks
+*.keystore
+/android/key.properties
