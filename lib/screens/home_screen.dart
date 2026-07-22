@@ -147,6 +147,20 @@ class HomeScreen extends StatelessWidget {
           return const SizedBox.shrink();
         },
       ),
+      floatingActionButton: BlocBuilder<ProgramBloc, ProgramState>(
+        builder: (context, state) {
+          // Empty state already has a Create Program CTA; once programs exist,
+          // keep creation available via FAB.
+          if (state is ProgramLoaded && state.programs.isNotEmpty) {
+            return FloatingActionButton(
+              onPressed: () => context.push('/program/new'),
+              tooltip: 'Create Program',
+              child: const Icon(Icons.add),
+            );
+          }
+          return const SizedBox.shrink();
+        },
+      ),
     );
   }
 }

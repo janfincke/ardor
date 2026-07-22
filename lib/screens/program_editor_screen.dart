@@ -142,16 +142,18 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
                       horizontal: AppTheme.contentHorizontalPadding,
                     ),
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'Exercises (${_exercises.length})',
-                          style: Theme.of(context).textTheme.titleMedium,
+                        Expanded(
+                          child: Text(
+                            'Exercises (${_exercises.length})',
+                            style: Theme.of(context).textTheme.titleMedium,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                         TextButton.icon(
                           onPressed: _showAddExerciseSheet,
                           icon: const Icon(Icons.add),
-                          label: const Text('Add'),
+                          label: const Text('Add Exercise'),
                         ),
                       ],
                     ),
