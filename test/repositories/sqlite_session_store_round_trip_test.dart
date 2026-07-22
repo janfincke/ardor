@@ -5,7 +5,6 @@ import 'package:ardor/models/models.dart';
 import 'package:ardor/repositories/sqlite_session_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {

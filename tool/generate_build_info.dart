@@ -25,5 +25,5 @@ void main() {
     "const String kCommitHash = '$hash';\n",
   );
 
-  print('Generated lib/generated/build_info.dart with hash $hash');
+  stderr.writeln('Generated lib/generated/build_info.dart with hash $hash');
 }
