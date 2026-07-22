@@ -9,8 +9,9 @@ import '../theme.dart';
 
 class ProgramEditorScreen extends StatefulWidget {
   final String? programId;
+  final ProgramRepository? programRepository;
 
-  const ProgramEditorScreen({super.key, this.programId});
+  const ProgramEditorScreen({super.key, this.programId, this.programRepository});
 
   @override
   State<ProgramEditorScreen> createState() => _ProgramEditorScreenState();
@@ -20,7 +21,8 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _uuid = const Uuid();
-  final _programRepository = ProgramRepository();
+  late final _programRepository =
+      widget.programRepository ?? ProgramRepository();
   List<Exercise> _exercises = [];
   bool _isLoading = false;
   DateTime? _originalCreatedAt;

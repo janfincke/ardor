@@ -7,4 +7,5 @@ class Strings {
   static const String abandonSessionTitle = 'Abandon Workout?';
   static const String abandonSessionBody =
       'Your progress will be lost. Keep going?';
+  static const String programCopySuffix = ' (copy)';
 }
