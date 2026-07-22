@@ -5,12 +5,18 @@ import '../blocs/blocs.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
 import '../theme.dart';
+import '../utils/program_copy.dart';
 import '../utils/session_utils.dart';
 
 class ProgramDetailScreen extends StatefulWidget {
   final String programId;
+  final ProgramRepository? programRepository;
 
-  const ProgramDetailScreen({super.key, required this.programId});
+  const ProgramDetailScreen({
+    super.key,
+    required this.programId,
+    this.programRepository,
+  });
 
   @override
   State<ProgramDetailScreen> createState() => _ProgramDetailScreenState();
@@ -18,7 +24,8 @@ class ProgramDetailScreen extends StatefulWidget {
 
 class _ProgramDetailScreenState extends State<ProgramDetailScreen>
     with WidgetsBindingObserver {
-  final _programRepository = ProgramRepository();
+  late final _programRepository =
+      widget.programRepository ?? ProgramRepository();
   Program? _program;
   bool _isLoading = true;
 
@@ -89,6 +96,15 @@ class _ProgramDetailScreenState extends State<ProgramDetailScreen>
                 tooltip: hasActiveSession
                     ? 'Finish active session to edit'
                     : 'Edit Program',
+              ),
+              IconButton(
+                icon: const Icon(Icons.copy),
+                onPressed: () => handleCopyProgram(
+                  context,
+                  program,
+                  programRepository: _programRepository,
+                ),
+                tooltip: 'Copy Program',
               ),
               FilledButton(
                 onPressed: exercisesEmpty

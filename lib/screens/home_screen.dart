@@ -4,11 +4,15 @@ import 'package:go_router/go_router.dart';
 import '../constants/strings.dart';
 import '../blocs/blocs.dart';
 import '../models/models.dart';
+import '../repositories/repositories.dart';
 import '../theme.dart';
+import '../utils/program_copy.dart';
 import '../utils/session_utils.dart';
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+  final ProgramRepository? programRepository;
+
+  const HomeScreen({super.key, this.programRepository});
 
   @override
   Widget build(BuildContext context) {
@@ -137,6 +141,11 @@ class HomeScreen extends StatelessWidget {
                         },
                         onEdit: () =>
                             context.push('/program/edit/${program.id}'),
+                        onCopy: () => handleCopyProgram(
+                          context,
+                          program,
+                          programRepository: programRepository,
+                        ),
                       ),
                   ],
                 );
@@ -172,6 +181,7 @@ class _ProgramListTile extends StatelessWidget {
   final VoidCallback onDelete;
   final VoidCallback onStart;
   final VoidCallback onEdit;
+  final VoidCallback onCopy;
 
   const _ProgramListTile({
     required this.program,
@@ -180,6 +190,7 @@ class _ProgramListTile extends StatelessWidget {
     required this.onDelete,
     required this.onStart,
     required this.onEdit,
+    required this.onCopy,
   });
 
   @override
@@ -251,6 +262,28 @@ class _ProgramListTile extends StatelessWidget {
                       ? 'Finish active session to edit'
                       : 'Edit Program',
                 ),
+              ),
+              PopupMenuButton<String>(
+                icon: Icon(
+                  Icons.more_vert,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                tooltip: 'Program options',
+                onSelected: (value) {
+                  if (value == 'copy') onCopy();
+                },
+                itemBuilder: (context) => [
+                  const PopupMenuItem(
+                    value: 'copy',
+                    child: Row(
+                      children: [
+                        Icon(Icons.copy, size: 20),
+                        SizedBox(width: 12),
+                        Text('Copy'),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
