@@ -22,6 +22,10 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      # lib/generated/build_info.dart is gitignored; required before analyze/test.
+      - name: Generate build info
+        run: dart tool/generate_build_info.dart
+
       - name: Analyze project source
         run: flutter analyze
 

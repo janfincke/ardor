@@ -91,13 +91,6 @@ void main() {
     completed: false,
   );
 
-  final testExerciseLog = ExerciseLog(
-    id: 'el1',
-    exerciseId: 'e1',
-    exerciseName: 'Bench Press',
-    setLogs: [],
-  );
-
   final testExerciseLogWithSet = ExerciseLog(
     id: 'el1',
     exerciseId: 'e1',

@@ -195,9 +195,8 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
                               bottom: AppTheme.contentHorizontalPadding,
                             ),
                             itemCount: _exercises.length,
-                            onReorder: (oldIndex, newIndex) {
+                            onReorderItem: (oldIndex, newIndex) {
                               setState(() {
-                                if (newIndex > oldIndex) newIndex--;
                                 final item = _exercises.removeAt(oldIndex);
                                 _exercises.insert(newIndex, item);
                               });
