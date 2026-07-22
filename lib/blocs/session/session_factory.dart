@@ -1,9 +1,9 @@
 import '../../models/models.dart';
-import '../../repositories/settings_repository.dart';
 
 /// Constructs a [Session] from a [Program].
 ///
-/// ID generation is injected via [generateId] so this module stays pure.
+/// ID generation and the resolved default Rest Timer are injected so this
+/// module stays pure.
 class SessionFactory {
   const SessionFactory();
 
@@ -13,9 +13,8 @@ class SessionFactory {
     required Program program,
     required String sessionId,
     required String Function() generateId,
+    required int defaultRestDurationSeconds,
   }) {
-    final globalDefault =
-        SettingsRepository.instance.defaultRestDurationSeconds;
     final exerciseLogs = program.exercises.map((exercise) {
       int setNumber = 1;
       final setLogs = exercise.sets.map((set) {
@@ -35,7 +34,9 @@ class SessionFactory {
         exerciseId: exercise.id,
         exerciseName: exercise.name,
         setLogs: setLogs,
-        restDurationSeconds: exercise.resolveRestDurationSeconds(globalDefault),
+        restDurationSeconds: exercise.resolveRestDurationSeconds(
+          defaultRestDurationSeconds,
+        ),
       );
     }).toList();
 

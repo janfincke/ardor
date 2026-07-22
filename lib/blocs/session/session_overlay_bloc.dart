@@ -13,6 +13,7 @@ class SessionOverlayBloc
   final SessionBloc _sessionBloc;
   final SessionStore _sessionStore;
   final GoRouter _router;
+  StreamSubscription<SessionState>? _sessionSubscription;
 
   SessionOverlayBloc({
     required SessionBloc sessionBloc,
@@ -26,6 +27,32 @@ class SessionOverlayBloc
     on<FinishRequested>(_onFinishRequested);
     on<AbandonRequested>(_onAbandonRequested);
     on<RetryFinish>(_onRetryFinish);
+    on<_SessionStateEnded>(_onSessionStateEnded);
+    on<_SessionStateUpdated>(_onSessionStateUpdated);
+
+    _sessionSubscription = _sessionBloc.stream.listen(_onSessionStateChanged);
+  }
+
+  void _onSessionStateChanged(SessionState sessionState) {
+    if (sessionState is SessionActive && state is OverlayVisible) {
+      add(_SessionStateUpdated(sessionState));
+    } else if (sessionState is! SessionActive && state is OverlayVisible) {
+      add(_SessionStateEnded());
+    }
+  }
+
+  void _onSessionStateUpdated(
+    _SessionStateUpdated event,
+    Emitter<SessionOverlayState> emit,
+  ) {
+    emit(OverlayVisible(event.session));
+  }
+
+  void _onSessionStateEnded(
+    _SessionStateEnded event,
+    Emitter<SessionOverlayState> emit,
+  ) {
+    emit(const OverlayHidden());
   }
 
   void _onRouteChanged(RouteChanged event, Emitter<SessionOverlayState> emit) {
@@ -109,4 +136,28 @@ class SessionOverlayBloc
       emit(OverlayError('Failed to finish session: $e', session: session));
     }
   }
+
+  @override
+  Future<void> close() {
+    _sessionSubscription?.cancel();
+    return super.close();
+  }
+}
+
+/// Internal event raised when [SessionBloc] transitions away from
+/// [SessionActive] (e.g. after an abandon from the active-session
+/// screen completes asynchronously).
+class _SessionStateEnded extends SessionOverlayEvent {
+  const _SessionStateEnded();
+}
+
+/// Internal event raised when [SessionBloc] emits an updated [SessionActive]
+/// state (e.g. every tick of the elapsed timer) so the overlay stays in sync.
+class _SessionStateUpdated extends SessionOverlayEvent {
+  final SessionActive session;
+
+  const _SessionStateUpdated(this.session);
+
+  @override
+  List<Object?> get props => [session];
 }

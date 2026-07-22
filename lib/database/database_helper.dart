@@ -1,14 +1,24 @@
-import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
+import 'package:sqflite/sqflite.dart';
 
 class DatabaseHelper {
-  static const _databaseName = 'ardor.db';
-  static const _databaseVersion = 2;
+  static const defaultDatabaseName = 'ardor.db';
+  static const currentDatabaseVersion = 3;
 
-  static Database? _database;
+  final String _databaseName;
+  final String? _databasePath;
+  final DatabaseFactory _databaseFactory;
+  Database? _database;
 
-  DatabaseHelper._();
-  static final DatabaseHelper instance = DatabaseHelper._();
+  DatabaseHelper({
+    String databaseName = defaultDatabaseName,
+    String? databasePath,
+    DatabaseFactory? dbFactory,
+  }) : _databaseName = databaseName,
+       _databasePath = databasePath,
+       _databaseFactory = dbFactory ?? databaseFactory;
+
+  static final DatabaseHelper instance = DatabaseHelper();
 
   Future<Database> get database async {
     _database ??= await _initDatabase();
@@ -16,17 +26,19 @@ class DatabaseHelper {
   }
 
   Future<Database> _initDatabase() async {
-    final dbPath = await getDatabasesPath();
-    final path = join(dbPath, _databaseName);
+    final path = _databasePath ??
+        join(await _databaseFactory.getDatabasesPath(), _databaseName);
 
-    return await openDatabase(
+    return await _databaseFactory.openDatabase(
       path,
-      version: _databaseVersion,
-      onCreate: _onCreate,
-      onUpgrade: _onUpgrade,
-      onConfigure: (db) async {
-        await db.execute('PRAGMA foreign_keys = ON');
-      },
+      options: OpenDatabaseOptions(
+        version: currentDatabaseVersion,
+        onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
+        onConfigure: (db) async {
+          await db.execute('PRAGMA foreign_keys = ON');
+        },
+      ),
     );
   }
 
@@ -46,7 +58,9 @@ class DatabaseHelper {
         program_id TEXT NOT NULL,
         program_name TEXT NOT NULL,
         started_at INTEGER NOT NULL,
-        completed_at INTEGER
+        completed_at INTEGER,
+        rest_started_at INTEGER,
+        rest_duration_seconds INTEGER
       )
     ''');
 
@@ -59,6 +73,7 @@ class DatabaseHelper {
         target_sets INTEGER NOT NULL,
         target_reps INTEGER NOT NULL,
         target_weight REAL NOT NULL,
+        rest_duration_seconds INTEGER NOT NULL,
         FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
       )
     ''');
@@ -73,6 +88,7 @@ class DatabaseHelper {
         target_weight REAL NOT NULL,
         actual_weight REAL NOT NULL,
         completed INTEGER NOT NULL,
+        actual_rest_seconds INTEGER NOT NULL DEFAULT 0,
         FOREIGN KEY (exercise_log_id) REFERENCES exercise_logs(id) ON DELETE CASCADE
       )
     ''');
@@ -90,10 +106,17 @@ class DatabaseHelper {
         'ALTER TABLE sessions ADD COLUMN rest_duration_seconds INTEGER',
       );
     }
+
+    if (oldVersion < 3) {
+      await db.execute(
+        'ALTER TABLE exercise_logs ADD COLUMN rest_duration_seconds INTEGER',
+      );
+    }
   }
 
   Future<void> close() async {
-    final db = await database;
+    final db = _database;
+    if (db == null) return;
     await db.close();
     _database = null;
   }

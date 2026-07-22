@@ -50,10 +50,15 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
 
     try {
       final sessionId = _uuid.v4();
+      // Snapshot the current default once so this Session is isolated from
+      // later Settings changes.
+      final defaultRestDurationSeconds =
+          SettingsRepository.instance.defaultRestDurationSeconds;
       final session = _sessionFactory.createFromProgram(
         program: event.program,
         sessionId: sessionId,
         generateId: () => _uuid.v4(),
+        defaultRestDurationSeconds: defaultRestDurationSeconds,
       );
 
       await _sessionStore.save(session);

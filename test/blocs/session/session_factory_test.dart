@@ -35,6 +35,7 @@ void main() {
         program: testProgram,
         sessionId: 'session1',
         generateId: generateId,
+        defaultRestDurationSeconds: 90,
       );
 
       expect(session.id, 'session1');
@@ -51,6 +52,7 @@ void main() {
         program: testProgram,
         sessionId: 'session1',
         generateId: generateId,
+        defaultRestDurationSeconds: 90,
       );
 
       final benchLog = session.exerciseLogs[0];
@@ -75,6 +77,7 @@ void main() {
           program: testProgram,
           sessionId: 'session1',
           generateId: generateId,
+          defaultRestDurationSeconds: 90,
         );
 
         final benchSets = session.exerciseLogs[0].setLogs;
@@ -117,6 +120,7 @@ void main() {
         program: program,
         sessionId: 'session2',
         generateId: generateId,
+        defaultRestDurationSeconds: 90,
       );
 
       final setLog = session.exerciseLogs.first.setLogs.first;

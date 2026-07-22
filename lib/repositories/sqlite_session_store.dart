@@ -25,7 +25,13 @@ class SqliteSessionStore implements SessionStore {
     if (sessionMaps.isEmpty) return null;
 
     final sessionMap = sessionMaps.first;
-    final exerciseLogs = await _getExerciseLogsForSession(db, id);
+    final restDurationSeconds = (sessionMap['rest_duration_seconds'] as num?)
+        ?.toInt();
+    final exerciseLogs = await _getExerciseLogsForSession(
+      db,
+      id,
+      legacySessionRestDurationSeconds: restDurationSeconds,
+    );
 
     return Session(
       id: sessionMap['id'] as String,
@@ -44,8 +50,7 @@ class SqliteSessionStore implements SessionStore {
               sessionMap['rest_started_at'] as int,
             )
           : null,
-      restDurationSeconds: (sessionMap['rest_duration_seconds'] as num?)
-          ?.toInt(),
+      restDurationSeconds: restDurationSeconds,
       exerciseLogs: exerciseLogs,
     );
   }
@@ -104,7 +109,12 @@ class SqliteSessionStore implements SessionStore {
 
     for (final sessionMap in sessionMaps) {
       final id = sessionMap['id'] as String;
-      final exerciseLogs = await _getExerciseLogsForSession(db, id);
+      final exerciseLogs = await _getExerciseLogsForSession(
+        db,
+        id,
+        legacySessionRestDurationSeconds:
+            (sessionMap['rest_duration_seconds'] as num?)?.toInt(),
+      );
       sessions.add(
         Session(
           id: id,
@@ -162,8 +172,9 @@ class SqliteSessionStore implements SessionStore {
 
   Future<List<ExerciseLog>> _getExerciseLogsForSession(
     Database db,
-    String sessionId,
-  ) async {
+    String sessionId, {
+    int? legacySessionRestDurationSeconds,
+  }) async {
     final exerciseLogMaps = await db.query(
       'exercise_logs',
       where: 'session_id = ?',
@@ -179,11 +190,27 @@ class SqliteSessionStore implements SessionStore {
           exerciseId: map['exercise_id'] as String,
           exerciseName: map['exercise_name'] as String,
           setLogs: setLogs,
+          restDurationSeconds: _restoreExerciseLogRestDuration(
+            map,
+            legacySessionRestDurationSeconds: legacySessionRestDurationSeconds,
+          ),
         ),
       );
     }
 
     return exerciseLogs;
+  }
+
+  int _restoreExerciseLogRestDuration(
+    Map<String, Object?> map, {
+    int? legacySessionRestDurationSeconds,
+  }) {
+    // Legacy rows predate the per-exercise snapshot column. Fall back to the
+    // session's persisted rest timer when available so older sessions still
+    // reopen safely after the schema upgrade.
+    return (map['rest_duration_seconds'] as num?)?.toInt() ??
+        legacySessionRestDurationSeconds ??
+        90;
   }
 
   Future<List<SetLog>> _getSetLogsForExerciseLog(
@@ -230,6 +257,7 @@ class SqliteSessionStore implements SessionStore {
       'target_sets': exerciseLog.setLogs.length,
       'target_reps': firstSet?.targetReps ?? 0,
       'target_weight': firstSet?.targetWeight ?? 0.0,
+      'rest_duration_seconds': exerciseLog.restDurationSeconds,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
 
     for (final setLog in exerciseLog.setLogs) {

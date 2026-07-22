@@ -4,6 +4,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:ardor/blocs/session/session.dart';
 import 'package:ardor/models/models.dart';
 import 'package:ardor/repositories/repositories.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'session/fake_timer.dart';
 
@@ -50,11 +51,33 @@ void main() {
     createdAt: DateTime(2024, 1, 15),
   );
 
+  final mixedRestProgram = Program(
+    id: 'p2',
+    name: 'Mixed Rest',
+    exercises: const [
+      Exercise(
+        id: 'e1',
+        name: 'Bench Press',
+        sets: [ExerciseSet(id: 'set1', reps: 10, weight: 80.0)],
+      ),
+      Exercise(
+        id: 'e2',
+        name: 'Deadlift',
+        sets: [ExerciseSet(id: 'set2', reps: 5, weight: 140.0)],
+        restDurationSeconds: 45,
+        usesDefaultRestDuration: false,
+      ),
+    ],
+    createdAt: DateTime(2024, 1, 15),
+  );
+
   setUpAll(() {
     registerFallbackValue(<String, dynamic>{});
   });
 
-  setUp(() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await SettingsRepository.instance.load();
     mockStore = MockSessionStore();
   });
 
@@ -126,6 +149,64 @@ void main() {
           'Push Day',
         ),
       ],
+    );
+
+    blocTest<SessionBloc, SessionState>(
+      'StartSession snapshots mixed exercise rest durations into ExerciseLogs',
+      build: () {
+        when(() => mockStore.save(any())).thenAnswer((_) async {});
+        return SessionBloc(sessionStore: mockStore);
+      },
+      act: (bloc) async {
+        await SettingsRepository.instance.setDefaultRestDurationSeconds(120);
+        bloc.add(StartSession(mixedRestProgram));
+      },
+      wait: const Duration(milliseconds: 100),
+      expect: () => [
+        const SessionLoading(),
+        isA<SessionActive>().having(
+          (s) => s.session.exerciseLogs
+              .map((log) => log.restDurationSeconds)
+              .toList(),
+          'exerciseLog rest durations',
+          [120, 45],
+        ),
+      ],
+      verify: (bloc) {
+        final savedSession = verify(() => mockStore.save(captureAny())).captured
+            .single as Session;
+        expect(
+          savedSession.exerciseLogs
+              .map((log) => log.restDurationSeconds)
+              .toList(),
+          [120, 45],
+        );
+      },
+    );
+
+    blocTest<SessionBloc, SessionState>(
+      'StartSession keeps snapped ExerciseLog rest durations after settings change',
+      build: () {
+        when(() => mockStore.save(any())).thenAnswer((_) async {});
+        return SessionBloc(sessionStore: mockStore);
+      },
+      act: (bloc) async {
+        await SettingsRepository.instance.setDefaultRestDurationSeconds(120);
+        bloc.add(StartSession(mixedRestProgram));
+        await Future.delayed(const Duration(milliseconds: 100));
+        await SettingsRepository.instance.setDefaultRestDurationSeconds(30);
+      },
+      wait: const Duration(milliseconds: 150),
+      expect: () => [const SessionLoading(), isA<SessionActive>()],
+      verify: (bloc) {
+        final state = bloc.state as SessionActive;
+        expect(
+          state.session.exerciseLogs
+              .map((log) => log.restDurationSeconds)
+              .toList(),
+          [120, 45],
+        );
+      },
     );
 
     blocTest<SessionBloc, SessionState>(

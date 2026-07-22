@@ -7,6 +7,7 @@ import '../models/models.dart';
 import '../repositories/repositories.dart';
 import '../theme.dart';
 import '../utils/session_utils.dart';
+import '../widgets/widgets.dart';
 
 class ActiveSessionScreen extends StatefulWidget {
   final String? programId;
@@ -193,7 +194,10 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
 
   Widget _buildActiveSession(BuildContext context, SessionActive state) {
     return Scaffold(
-      appBar: AppBar(title: Text(state.session.programName)),
+      appBar: AppBar(
+        title: Text(state.session.programName),
+        actions: [_buildRestTimerAppBarAction(state)],
+      ),
       body: Column(
         children: [
           Container(
@@ -209,7 +213,6 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
               textAlign: TextAlign.center,
             ),
           ),
-          _buildRestTimerBanner(state),
           Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.only(
@@ -280,66 +283,80 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
     );
   }
 
-  Widget _buildRestTimerBanner(SessionActive state) {
+  Widget _buildRestTimerAppBarAction(SessionActive state) {
     final remaining = state.restRemainingSeconds;
-    if (remaining == null || state.isRestOver) {
+    final total = state.session.restDurationSeconds;
+    if (remaining == null || total == null || remaining <= 0) {
       return const SizedBox.shrink();
     }
 
-    final minutes = remaining ~/ 60;
-    final seconds = remaining % 60;
-    final display =
-        '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+    return RestTimerPill(
+      remainingSeconds: remaining,
+      totalSeconds: total,
+      onTap: () => _showRestTimerSheet(state),
+    );
+  }
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      color: Theme.of(context).colorScheme.secondaryContainer,
-      child: Row(
-        children: [
-          Icon(
-            Icons.timer,
-            color: Theme.of(context).colorScheme.onSecondaryContainer,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Rest: $display',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontFamily: 'monospace',
-                color: Theme.of(context).colorScheme.onSecondaryContainer,
-              ),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.remove),
-            onPressed: () {
-              final current = state.session.restDurationSeconds ?? 90;
-              context.read<SessionBloc>().add(
-                AdjustRestDuration((current - 15).clamp(15, 600)),
+  void _showRestTimerSheet(SessionActive state) {
+    final bloc = context.read<SessionBloc>();
+
+    void handleAdjust(int seconds) {
+      final current = state.session.restDurationSeconds ?? 90;
+      final newDuration = (current + seconds).clamp(15, 600);
+      bloc.add(AdjustRestDuration(newDuration));
+    }
+
+    void handleSkip() {
+      bloc.add(const SkipRest());
+      // Let the BlocListener handle the pop to avoid double-popping
+    }
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      enableDrag: false,
+      builder: (_) {
+        return BlocListener<SessionBloc, SessionState>(
+          listener: (ctx, currentState) {
+            if (!ModalRoute.of(ctx)!.isCurrent) return;
+
+            if (currentState is! SessionActive) {
+              Navigator.of(ctx).pop();
+              return;
+            }
+            final rem = currentState.restRemainingSeconds;
+            if (rem == null || rem <= 0) {
+              Navigator.of(ctx).pop();
+            }
+          },
+          child: BlocBuilder<SessionBloc, SessionState>(
+            builder: (ctx, currentState) {
+              if (currentState is! SessionActive) {
+                return const SizedBox.shrink();
+              }
+
+              final rem = currentState.restRemainingSeconds;
+              final tot = currentState.session.restDurationSeconds;
+              if (rem == null || tot == null || rem <= 0) {
+                return const SizedBox.shrink();
+              }
+
+              return FractionallySizedBox(
+                heightFactor: 0.5,
+                child: SingleChildScrollView(
+                  child: RestTimerControls(
+                    remainingSeconds: rem,
+                    totalSeconds: tot,
+                    onDecrement: () => handleAdjust(-15),
+                    onIncrement: () => handleAdjust(15),
+                    onSkip: handleSkip,
+                  ),
+                ),
               );
             },
-            color: Theme.of(context).colorScheme.onSecondaryContainer,
           ),
-          IconButton(
-            icon: const Icon(Icons.add),
-            onPressed: () {
-              final current = state.session.restDurationSeconds ?? 90;
-              context.read<SessionBloc>().add(
-                AdjustRestDuration((current + 15).clamp(15, 600)),
-              );
-            },
-            color: Theme.of(context).colorScheme.onSecondaryContainer,
-          ),
-          TextButton(
-            onPressed: () {
-              context.read<SessionBloc>().add(const SkipRest());
-            },
-            child: const Text('Skip'),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

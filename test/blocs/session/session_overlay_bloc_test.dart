@@ -213,6 +213,119 @@ void main() {
     );
   });
 
+  group('SessionOverlayBloc session-state listener', () {
+    blocTest<SessionOverlayBloc, SessionOverlayState>(
+      'emits OverlayHidden when SessionBloc transitions to non-active '
+      'without a RouteChanged (e.g. abandon from active-session screen)',
+      seed: () => OverlayVisible(
+        SessionActive(session: testSession, elapsedSeconds: 120),
+      ),
+      build: () {
+        sessionBloc = createSessionBloc(
+          seed: SessionActive(session: testSession, elapsedSeconds: 120),
+        );
+        return SessionOverlayBloc(
+          sessionBloc: sessionBloc,
+          sessionStore: mockStore,
+          router: mockRouter,
+        );
+      },
+      act: (bloc) {
+        // Simulate AbortSession completing — SessionBloc emits SessionInitial.
+        // No RouteChanged event is dispatched.
+        sessionBloc.emit(const SessionInitial());
+      },
+      wait: const Duration(milliseconds: 50),
+      expect: () => [const OverlayHidden()],
+    );
+
+    blocTest<SessionOverlayBloc, SessionOverlayState>(
+      'does NOT emit OverlayHidden when already hidden and '
+      'SessionBloc transitions away from SessionActive',
+      build: () {
+        sessionBloc = createSessionBloc(
+          seed: SessionActive(session: testSession, elapsedSeconds: 120),
+        );
+        return SessionOverlayBloc(
+          sessionBloc: sessionBloc,
+          sessionStore: mockStore,
+          router: mockRouter,
+        );
+      },
+      act: (bloc) {
+        // Overlay is already hidden — SessionInitial transition should be no-op.
+        sessionBloc.emit(const SessionInitial());
+      },
+      wait: const Duration(milliseconds: 50),
+      expect: () => [],
+    );
+  });
+
+  group('SessionOverlayBloc timer sync', () {
+    blocTest<SessionOverlayBloc, SessionOverlayState>(
+      're-emits OverlayVisible with updated elapsedSeconds when '
+      'SessionBloc ticks (no RouteChanged)',
+      seed: () => OverlayVisible(
+        SessionActive(session: testSession, elapsedSeconds: 0),
+      ),
+      build: () {
+        sessionBloc = createSessionBloc(
+          seed: SessionActive(session: testSession, elapsedSeconds: 0),
+        );
+        return SessionOverlayBloc(
+          sessionBloc: sessionBloc,
+          sessionStore: mockStore,
+          router: mockRouter,
+        );
+      },
+      act: (bloc) {
+        // Simulate timer tick — SessionBloc emits updated SessionActive.
+        sessionBloc.emit(
+          SessionActive(session: testSession, elapsedSeconds: 1),
+        );
+        sessionBloc.emit(
+          SessionActive(session: testSession, elapsedSeconds: 2),
+        );
+      },
+      wait: const Duration(milliseconds: 50),
+      expect: () => [
+        isA<OverlayVisible>().having(
+          (s) => s.session.elapsedSeconds,
+          'elapsedSeconds',
+          1,
+        ),
+        isA<OverlayVisible>().having(
+          (s) => s.session.elapsedSeconds,
+          'elapsedSeconds',
+          2,
+        ),
+      ],
+    );
+
+    blocTest<SessionOverlayBloc, SessionOverlayState>(
+      'does NOT re-emit OverlayVisible when overlay is hidden '
+      'and SessionBloc ticks',
+      build: () {
+        sessionBloc = createSessionBloc(
+          seed: SessionActive(session: testSession, elapsedSeconds: 0),
+        );
+        return SessionOverlayBloc(
+          sessionBloc: sessionBloc,
+          sessionStore: mockStore,
+          router: mockRouter,
+        );
+      },
+      act: (bloc) {
+        // Overlay is hidden — timer ticks should be no-op.
+        sessionBloc.emit(
+          SessionActive(session: testSession, elapsedSeconds: 5),
+        );
+      },
+      wait: const Duration(milliseconds: 50),
+      expect: () => [],
+    );
+  });
+
   group('SessionOverlayBloc abandon', () {
     blocTest<SessionOverlayBloc, SessionOverlayState>(
       'emits OverlayHidden and navigates to / on abandon',

@@ -121,33 +121,30 @@ class _SessionOverlayWidgetState extends State<SessionOverlayWidget> {
     }
 
     showDialog<bool>(
-          context: dialogContext,
-          builder: (context) => AlertDialog(
-            title: const Text(Strings.abandonSessionTitle),
-            content: const Text(Strings.abandonSessionBody),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Go Back'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                style: TextButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.error,
-                ),
-                child: const Text('Abandon'),
-              ),
-            ],
+      context: dialogContext,
+      builder: (context) => AlertDialog(
+        title: const Text(Strings.abandonSessionTitle),
+        content: const Text(Strings.abandonSessionBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Go Back'),
           ),
-        )
-        .then((_) {
-          _abandonOpen = false;
-        })
-        .then((shouldAbandon) {
-          if (shouldAbandon == true && context.mounted) {
-            context.read<SessionOverlayBloc>().add(const AbandonRequested());
-          }
-        });
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: const Text('Abandon'),
+          ),
+        ],
+      ),
+    ).then((shouldAbandon) {
+      _abandonOpen = false;
+      if (shouldAbandon == true && context.mounted) {
+        context.read<SessionOverlayBloc>().add(const AbandonRequested());
+      }
+    });
   }
 
   Widget _buildErrorSnackBar(BuildContext context, String message) {
